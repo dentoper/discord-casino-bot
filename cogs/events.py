@@ -322,7 +322,6 @@ class StartupChecks:
         """Проверка зависимостей"""
         try:
             import discord
-            import sqlite3
             logger.info("✅ Все зависимости установлены")
             return True
         except ImportError as e:
