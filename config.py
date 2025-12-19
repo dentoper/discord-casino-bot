@@ -15,7 +15,7 @@ class Config:
     BOT_DESCRIPTION = 'Полнофункциональный Discord бот-казино с играми и системой ролей'
     
     # Database
-    DATABASE_PATH = 'casino.db'
+    DATABASE_PATH = 'stats.json'
     
     # Game Settings
     STARTING_BALANCE = 500

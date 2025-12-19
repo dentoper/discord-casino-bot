@@ -1,115 +1,116 @@
 """
-База данных для Discord Casino Bot
-SQLite функции CRUD для пользователей, игр и лидербордов
+JSON-based database для Discord Casino Bot
+Хранит всю статистику в JSON файле stats.json
 """
-import sqlite3
+import json
 import logging
+import os
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from config import Config
+import threading
 
 logger = logging.getLogger(__name__)
 
 class Database:
-    """Класс для работы с базой данных SQLite"""
+    """Класс для работы с JSON базой данных"""
     
-    def __init__(self, db_path: str = Config.DATABASE_PATH):
+    def __init__(self, db_path: str = 'stats.json'):
         self.db_path = db_path
+        self._lock = threading.Lock()
         self.init_database()
     
     def init_database(self):
-        """Инициализация таблиц базы данных"""
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            
-            # Создание таблицы users
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS users (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    discord_id INTEGER UNIQUE NOT NULL,
-                    username TEXT NOT NULL,
-                    balance INTEGER DEFAULT ?,
-                    level INTEGER DEFAULT 1,
-                    xp INTEGER DEFAULT 0,
-                    total_games INTEGER DEFAULT 0,
-                    total_wins INTEGER DEFAULT 0,
-                    total_losses INTEGER DEFAULT 0,
-                    net_profit INTEGER DEFAULT 0,
-                    rating TEXT DEFAULT 'Bronze',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    last_bonus TIMESTAMP
-                )
-            ''', (Config.STARTING_BALANCE,))
-            
-            # Создание таблицы game_results
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS game_results (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    player_id INTEGER NOT NULL,
-                    game_type TEXT NOT NULL,
-                    bet_amount INTEGER NOT NULL,
-                    result_amount INTEGER DEFAULT 0,
-                    status TEXT NOT NULL,
-                    played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (player_id) REFERENCES users (id)
-                )
-            ''')
-            
-            # Создание таблицы leaderboard_cache
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS leaderboard_cache (
-                    player_id INTEGER NOT NULL,
-                    game_type TEXT NOT NULL,
-                    position INTEGER NOT NULL,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (player_id, game_type),
-                    FOREIGN KEY (player_id) REFERENCES users (id)
-                )
-            ''')
-            
-            conn.commit()
-            logger.info("База данных инициализирована")
+        """Инициализация или загрузка базы данных из JSON файла"""
+        if os.path.exists(self.db_path):
+            try:
+                with open(self.db_path, 'r', encoding='utf-8') as f:
+                    self.data = json.load(f)
+                logger.info(f"База данных загружена из {self.db_path}")
+            except Exception as e:
+                logger.error(f"Ошибка при загрузке базы данных: {e}")
+                self.data = self._create_empty_database()
+                self.save()
+        else:
+            self.data = self._create_empty_database()
+            self.save()
+            logger.info(f"Создана новая база данных: {self.db_path}")
+    
+    def _create_empty_database(self) -> Dict[str, Any]:
+        """Создание пустой структуры базы данных"""
+        return {
+            'users': {},
+            'game_results': [],
+            'leaderboard_cache': {
+                'global': [],
+                'slots': [],
+                'dice': [],
+                'coin': [],
+                'blackjack': [],
+                'roulette': [],
+                'hol': []
+            }
+        }
+    
+    def save(self):
+        """Сохранение базы данных в JSON файл"""
+        with self._lock:
+            try:
+                with open(self.db_path, 'w', encoding='utf-8') as f:
+                    json.dump(self.data, f, indent=2, ensure_ascii=False)
+            except Exception as e:
+                logger.error(f"Ошибка при сохранении базы данных: {e}")
+    
+    def load(self):
+        """Загрузка базы данных из JSON файла"""
+        try:
+            with open(self.db_path, 'r', encoding='utf-8') as f:
+                self.data = json.load(f)
+        except Exception as e:
+            logger.error(f"Ошибка при загрузке базы данных: {e}")
+            self.data = self._create_empty_database()
     
     def get_user(self, discord_id: int) -> Optional[Dict[str, Any]]:
         """Получение пользователя по Discord ID"""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            
-            cursor.execute('SELECT * FROM users WHERE discord_id = ?', (discord_id,))
-            row = cursor.fetchone()
-            
-            if row:
-                return dict(row)
-            return None
+        user_data = self.data['users'].get(str(discord_id))
+        if user_data:
+            return user_data
+        return None
     
     def create_user(self, discord_id: int, username: str) -> Dict[str, Any]:
         """Создание нового пользователя"""
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                INSERT INTO users (discord_id, username, balance)
-                VALUES (?, ?, ?)
-            ''', (discord_id, username, Config.STARTING_BALANCE))
-            
-            conn.commit()
-            
-            # Возвращаем созданного пользователя
-            return self.get_user(discord_id)
+        discord_id_str = str(discord_id)
+        
+        if discord_id_str in self.data['users']:
+            return self.data['users'][discord_id_str]
+        
+        user = {
+            'discord_id': discord_id,
+            'username': username,
+            'balance': Config.STARTING_BALANCE,
+            'level': 1,
+            'xp': 0,
+            'total_games': 0,
+            'total_wins': 0,
+            'total_losses': 0,
+            'net_profit': 0,
+            'rating': 'Bronze',
+            'created_at': datetime.now().isoformat(),
+            'last_bonus': None
+        }
+        
+        self.data['users'][discord_id_str] = user
+        self.save()
+        return user
     
     def update_user_balance(self, discord_id: int, new_balance: int):
         """Обновление баланса пользователя"""
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                UPDATE users SET balance = ? WHERE discord_id = ?
-            ''', (new_balance, discord_id))
-            
-            conn.commit()
+        discord_id_str = str(discord_id)
+        if discord_id_str in self.data['users']:
+            self.data['users'][discord_id_str]['balance'] = new_balance
+            self.save()
     
-    def add_to_user_balance(self, discord_id: int, amount: int):
+    def add_to_user_balance(self, discord_id: int, amount: int) -> Optional[int]:
         """Добавление суммы к балансу пользователя"""
         user = self.get_user(discord_id)
         if user:
@@ -120,53 +121,44 @@ class Database:
     
     def update_user_stats(self, discord_id: int, game_type: str, won: bool, bet_amount: int, result_amount: int):
         """Обновление статистики пользователя после игры"""
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            
-            user = self.get_user(discord_id)
-            if not user:
-                return
-            
-            # Обновляем основную статистику
-            cursor.execute('''
-                UPDATE users SET 
-                    total_games = total_games + 1,
-                    total_wins = total_wins + ?,
-                    total_losses = total_losses + ?,
-                    net_profit = net_profit + ?
-                WHERE discord_id = ?
-            ''', (
-                1 if won else 0,
-                0 if won else 1,
-                result_amount - bet_amount,
-                discord_id
-            ))
-            
-            # Добавляем запись об игре
-            cursor.execute('''
-                INSERT INTO game_results (player_id, game_type, bet_amount, result_amount, status)
-                VALUES (?, ?, ?, ?, ?)
-            ''', (
-                user['id'],
-                game_type,
-                bet_amount,
-                result_amount,
-                'win' if won else 'lose'
-            ))
-            
-            # Обновляем XP
-            xp_gained = Config.XP_REWARD['win'] if won else Config.XP_REWARD['lose']
-            new_xp = user['xp'] + xp_gained
-            
-            # Определяем новый уровень и рейтинг
-            new_level = (new_xp // 1000) + 1
-            new_rating = self.calculate_rating(new_xp)
-            
-            cursor.execute('''
-                UPDATE users SET xp = ?, level = ?, rating = ? WHERE discord_id = ?
-            ''', (new_xp, new_level, new_rating, discord_id))
-            
-            conn.commit()
+        user = self.get_user(discord_id)
+        if not user:
+            return
+        
+        discord_id_str = str(discord_id)
+        user = self.data['users'][discord_id_str]
+        
+        # Обновляем основную статистику
+        user['total_games'] += 1
+        if won:
+            user['total_wins'] += 1
+        else:
+            user['total_losses'] += 1
+        
+        user['net_profit'] += result_amount - bet_amount
+        
+        # Добавляем запись об игре
+        game_result = {
+            'id': len(self.data['game_results']) + 1,
+            'player_id': discord_id,
+            'game_type': game_type,
+            'bet_amount': bet_amount,
+            'result_amount': result_amount,
+            'status': 'win' if won else 'lose',
+            'played_at': datetime.now().isoformat()
+        }
+        self.data['game_results'].append(game_result)
+        
+        # Обновляем XP
+        xp_gained = Config.XP_REWARD['win'] if won else Config.XP_REWARD['lose']
+        user['xp'] += xp_gained
+        
+        # Определяем новый уровень и рейтинг
+        new_level = (user['xp'] // 1000) + 1
+        user['level'] = new_level
+        user['rating'] = self.calculate_rating(user['xp'])
+        
+        self.save()
     
     def calculate_rating(self, xp: int) -> str:
         """Расчет рейтинга на основе XP"""
@@ -177,89 +169,107 @@ class Database:
     
     def get_user_stats(self, discord_id: int) -> Optional[Dict[str, Any]]:
         """Получение подробной статистики пользователя"""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            
-            # Основная информация о пользователе
-            cursor.execute('SELECT * FROM users WHERE discord_id = ?', (discord_id,))
-            user_row = cursor.fetchone()
-            
-            if not user_row:
-                return None
-            
-            # Статистика по играм
-            cursor.execute('''
-                SELECT 
-                    game_type,
-                    COUNT(*) as total_games,
-                    SUM(CASE WHEN status = 'win' THEN 1 ELSE 0 END) as wins,
-                    SUM(CASE WHEN status = 'lose' THEN 1 ELSE 0 END) as losses,
-                    SUM(bet_amount) as total_bet,
-                    SUM(result_amount) as total_won
-                FROM game_results 
-                WHERE player_id = ?
-                GROUP BY game_type
-            ''', (user_row['id'],))
-            
-            game_stats = {}
-            for row in cursor.fetchall():
-                game_stats[row['game_type']] = {
-                    'total_games': row['total_games'],
-                    'wins': row['wins'],
-                    'losses': row['losses'],
-                    'total_bet': row['total_bet'],
-                    'total_won': row['total_won'],
-                    'win_rate': round((row['wins'] / row['total_games']) * 100, 1) if row['total_games'] > 0 else 0
-                }
-            
-            # Общая статистика
-            user_dict = dict(user_row)
-            user_dict['game_stats'] = game_stats
-            
-            return user_dict
+        user = self.get_user(discord_id)
+        if not user:
+            return None
+        
+        # Копируем пользователя
+        user_stats = user.copy()
+        
+        # Вычисляем статистику по играм
+        game_stats = {}
+        for game_result in self.data['game_results']:
+            if game_result['player_id'] == discord_id:
+                game_type = game_result['game_type']
+                if game_type not in game_stats:
+                    game_stats[game_type] = {
+                        'total_games': 0,
+                        'wins': 0,
+                        'losses': 0,
+                        'total_bet': 0,
+                        'total_won': 0
+                    }
+                
+                game_stats[game_type]['total_games'] += 1
+                game_stats[game_type]['total_bet'] += game_result['bet_amount']
+                game_stats[game_type]['total_won'] += game_result['result_amount']
+                
+                if game_result['status'] == 'win':
+                    game_stats[game_type]['wins'] += 1
+                else:
+                    game_stats[game_type]['losses'] += 1
+        
+        # Вычисляем win rate
+        for game_type in game_stats:
+            stats = game_stats[game_type]
+            if stats['total_games'] > 0:
+                stats['win_rate'] = round((stats['wins'] / stats['total_games']) * 100, 1)
+            else:
+                stats['win_rate'] = 0
+        
+        user_stats['game_stats'] = game_stats
+        return user_stats
     
     def get_leaderboard(self, game_type: Optional[str] = None, limit: int = 10) -> List[Dict[str, Any]]:
         """Получение лидерборда"""
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+        leaderboard = []
+        
+        if game_type:
+            # Лидерборд по конкретной игре
+            game_stats_by_user = {}
             
-            if game_type:
-                # Лидерборд по конкретной игре
-                cursor.execute('''
-                    SELECT 
-                        u.username,
-                        u.balance,
-                        u.level,
-                        u.rating,
-                        COUNT(gr.id) as games_played,
-                        SUM(CASE WHEN gr.status = 'win' THEN 1 ELSE 0 END) as wins,
-                        SUM(gr.result_amount) as total_winnings
-                    FROM users u
-                    LEFT JOIN game_results gr ON u.id = gr.player_id AND gr.game_type = ?
-                    GROUP BY u.id
-                    ORDER BY total_winnings DESC, games_played DESC
-                    LIMIT ?
-                ''', (game_type, limit))
-            else:
-                # Общий лидерборд
-                cursor.execute('''
-                    SELECT 
-                        u.username,
-                        u.balance,
-                        u.level,
-                        u.rating,
-                        u.total_games,
-                        u.total_wins,
-                        u.net_profit,
-                        u.xp
-                    FROM users u
-                    ORDER BY net_profit DESC, total_games DESC
-                    LIMIT ?
-                ''', (limit,))
+            for game_result in self.data['game_results']:
+                if game_result['game_type'] == game_type:
+                    player_id = game_result['player_id']
+                    if player_id not in game_stats_by_user:
+                        game_stats_by_user[player_id] = {
+                            'games_played': 0,
+                            'wins': 0,
+                            'total_winnings': 0
+                        }
+                    
+                    game_stats_by_user[player_id]['games_played'] += 1
+                    game_stats_by_user[player_id]['total_winnings'] += game_result['result_amount']
+                    
+                    if game_result['status'] == 'win':
+                        game_stats_by_user[player_id]['wins'] += 1
             
-            return [dict(row) for row in cursor.fetchall()]
+            # Формируем результаты с информацией о пользователе
+            for player_id, stats in game_stats_by_user.items():
+                user = self.get_user(player_id)
+                if user:
+                    entry = {
+                        'username': user['username'],
+                        'balance': user['balance'],
+                        'level': user['level'],
+                        'rating': user['rating'],
+                        'games_played': stats['games_played'],
+                        'wins': stats['wins'],
+                        'total_winnings': stats['total_winnings']
+                    }
+                    leaderboard.append(entry)
+            
+            # Сортируем по выигрышам и количеству игр
+            leaderboard.sort(key=lambda x: (x['total_winnings'], x['games_played']), reverse=True)
+        else:
+            # Общий лидерборд
+            for discord_id_str, user in self.data['users'].items():
+                entry = {
+                    'username': user['username'],
+                    'balance': user['balance'],
+                    'level': user['level'],
+                    'rating': user['rating'],
+                    'total_games': user['total_games'],
+                    'total_wins': user['total_wins'],
+                    'net_profit': user['net_profit'],
+                    'xp': user['xp']
+                }
+                leaderboard.append(entry)
+            
+            # Сортируем по net_profit и количеству игр
+            leaderboard.sort(key=lambda x: (x['net_profit'], x['total_games']), reverse=True)
+        
+        return leaderboard[:limit]
     
     def can_claim_daily_bonus(self, discord_id: int) -> bool:
         """Проверка возможности получения ежедневного бонуса"""
@@ -267,10 +277,12 @@ class Database:
         if not user or not user['last_bonus']:
             return True
         
-        last_bonus = datetime.fromisoformat(user['last_bonus'])
-        time_diff = datetime.now() - last_bonus
-        
-        return time_diff.total_seconds() >= Config.DAILY_BONUS_COOLDOWN
+        try:
+            last_bonus = datetime.fromisoformat(user['last_bonus'])
+            time_diff = datetime.now() - last_bonus
+            return time_diff.total_seconds() >= Config.DAILY_BONUS_COOLDOWN
+        except:
+            return True
     
     def claim_daily_bonus(self, discord_id: int) -> Optional[int]:
         """Получение ежедневного бонуса"""
@@ -280,82 +292,92 @@ class Database:
         import random
         bonus_amount = random.randint(Config.DAILY_BONUS_MIN, Config.DAILY_BONUS_MAX)
         
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            
-            # Обновляем баланс и время последнего бонуса
-            cursor.execute('''
-                UPDATE users 
-                SET balance = balance + ?, last_bonus = CURRENT_TIMESTAMP 
-                WHERE discord_id = ?
-            ''', (bonus_amount, discord_id))
-            
-            conn.commit()
+        discord_id_str = str(discord_id)
+        if discord_id_str in self.data['users']:
+            user = self.data['users'][discord_id_str]
+            user['balance'] += bonus_amount
+            user['last_bonus'] = datetime.now().isoformat()
+            self.save()
+            return bonus_amount
         
-        return bonus_amount
+        return None
     
     def reset_user(self, discord_id: int):
         """Полный сброс профиля пользователя"""
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            
+        discord_id_str = str(discord_id)
+        
+        if discord_id_str in self.data['users']:
             # Удаляем результаты игр
-            user = self.get_user(discord_id)
-            if user:
-                cursor.execute('DELETE FROM game_results WHERE player_id = ?', (user['id']))
+            self.data['game_results'] = [
+                gr for gr in self.data['game_results'] 
+                if gr['player_id'] != discord_id
+            ]
             
             # Сбрасываем профиль
-            cursor.execute('''
-                UPDATE users SET 
-                    balance = ?,
-                    level = 1,
-                    xp = 0,
-                    total_games = 0,
-                    total_wins = 0,
-                    total_losses = 0,
-                    net_profit = 0,
-                    rating = 'Bronze',
-                    last_bonus = NULL
-                WHERE discord_id = ?
-            ''', (Config.STARTING_BALANCE, discord_id))
+            user = self.data['users'][discord_id_str]
+            user['balance'] = Config.STARTING_BALANCE
+            user['level'] = 1
+            user['xp'] = 0
+            user['total_games'] = 0
+            user['total_wins'] = 0
+            user['total_losses'] = 0
+            user['net_profit'] = 0
+            user['rating'] = 'Bronze'
+            user['last_bonus'] = None
             
-            conn.commit()
+            self.save()
     
     def get_casino_stats(self) -> Dict[str, Any]:
         """Общая статистика казино"""
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
+        stats = {
+            'total_players': len(self.data['users']),
+            'total_games_played': 0,
+            'total_wins': 0,
+            'total_profit': 0,
+            'bronze_players': 0,
+            'silver_players': 0,
+            'gold_players': 0,
+            'platinum_players': 0,
+            'game_breakdown': {}
+        }
+        
+        # Подсчитываем общую статистику
+        for user_data in self.data['users'].values():
+            stats['total_games_played'] += user_data['total_games']
+            stats['total_wins'] += user_data['total_wins']
+            stats['total_profit'] += user_data['net_profit']
             
-            # Основная статистика
-            cursor.execute('''
-                SELECT 
-                    COUNT(*) as total_players,
-                    SUM(total_games) as total_games_played,
-                    SUM(total_wins) as total_wins,
-                    SUM(net_profit) as total_profit,
-                    SUM(CASE WHEN rating = 'Bronze' THEN 1 ELSE 0 END) as bronze_players,
-                    SUM(CASE WHEN rating = 'Silver' THEN 1 ELSE 0 END) as silver_players,
-                    SUM(CASE WHEN rating = 'Gold' THEN 1 ELSE 0 END) as gold_players,
-                    SUM(CASE WHEN rating = 'Platinum' THEN 1 ELSE 0 END) as platinum_players
-                FROM users
-            ''')
+            rating = user_data['rating']
+            if rating == 'Bronze':
+                stats['bronze_players'] += 1
+            elif rating == 'Silver':
+                stats['silver_players'] += 1
+            elif rating == 'Gold':
+                stats['gold_players'] += 1
+            elif rating == 'Platinum':
+                stats['platinum_players'] += 1
+        
+        # Статистика по играм
+        game_stats = {}
+        for game_result in self.data['game_results']:
+            game_type = game_result['game_type']
+            if game_type not in game_stats:
+                game_stats[game_type] = {
+                    'games_count': 0,
+                    'total_bets': 0,
+                    'total_winnings': 0
+                }
             
-            stats = dict(cursor.fetchone())
-            
-            # Статистика по играм
-            cursor.execute('''
-                SELECT 
-                    game_type,
-                    COUNT(*) as games_count,
-                    SUM(bet_amount) as total_bets,
-                    SUM(result_amount) as total_winnings
-                FROM game_results
-                GROUP BY game_type
-            ''')
-            
-            stats['game_breakdown'] = [dict(row) for row in cursor.fetchall()]
-            
-            return stats
+            game_stats[game_type]['games_count'] += 1
+            game_stats[game_type]['total_bets'] += game_result['bet_amount']
+            game_stats[game_type]['total_winnings'] += game_result['result_amount']
+        
+        stats['game_breakdown'] = [
+            {'game_type': k, **v} for k, v in game_stats.items()
+        ]
+        
+        return stats
+
 
 # Глобальный экземпляр базы данных
 db = Database()

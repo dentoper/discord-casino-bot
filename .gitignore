@@ -168,6 +168,7 @@ discord_token.py
 # Casino Bot specific
 casino.db
 casino_bot.log
+stats.json
 *.log
 
 # Database files
