@@ -220,5 +220,5 @@ class PlayerCog(commands.Cog):
         """Альтернативная команда помощи"""
         await self.help_command(ctx)
 
-def setup(bot):
-    bot.add_cog(PlayerCog(bot))
+async def setup(bot):
+    await bot.add_cog(PlayerCog(bot))

@@ -734,5 +734,5 @@ class HolChoiceView(ui.View):
         self.choice = 'lower'
         self.stop()
 
-def setup(bot):
-    bot.add_cog(GameCogExtended(bot))
+async def setup(bot):
+    await bot.add_cog(GameCogExtended(bot))
