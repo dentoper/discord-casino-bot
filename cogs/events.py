@@ -119,7 +119,15 @@ class EventsCog(commands.Cog):
         
         # Автоматически выдаем роль "Игрок"
         try:
-            player_role = discord.utils.get(member.guild.roles, name=Config.ROLES['player'])
+            # Попытка найти роль по ID, если он настроен
+            player_role = None
+            if Config.PLAYER_ROLE_ID > 0:
+                player_role = member.guild.get_role(Config.PLAYER_ROLE_ID)
+            
+            # Фолбэк на поиск по имени, если ID не настроен или роль не найдена
+            if not player_role:
+                player_role = discord.utils.get(member.guild.roles, name=Config.ROLES['player'])
+            
             if player_role:
                 await member.add_roles(player_role)
                 logger.info(f"Выдана роль 'Игрок' пользователю {member.name}")
@@ -128,7 +136,7 @@ class EventsCog(commands.Cog):
             try:
                 embed = EmbedBuilder.create_success_embed(
                     "🎉 Добро пожаловать в Discord Casino!",
-                    f"Вы получили роль '{Config.ROLES['player']}' и можете начать играть!\n\n"
+                    f"Вы получили роль 'Игрок' и можете начать играть!\n\n"
                     f"💰 Ваш стартовый баланс: {Config.STARTING_BALANCE} монет\n"
                     f"📖 Используйте `/help` для просмотра команд"
                 )

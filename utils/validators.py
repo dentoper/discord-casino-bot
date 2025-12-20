@@ -193,28 +193,49 @@ class RoleChecker:
     
     @staticmethod
     def has_admin_role(member) -> bool:
-        """Проверка наличия роли администратора"""
+        """Проверка наличия роли администратора по ID"""
         if not member:
             return False
         
+        # Проверяем по ID роли, если он настроен
+        if Config.ADMIN_ROLE_ID > 0:
+            admin_role = member.guild.get_role(Config.ADMIN_ROLE_ID)
+            if admin_role and admin_role in member.roles:
+                return True
+        
+        # Фолбэк на проверку по имени, если ID не настроен
         admin_role_name = Config.ROLES['admin']
         return any(role.name == admin_role_name for role in member.roles)
     
     @staticmethod
     def has_helper_role(member) -> bool:
-        """Проверка наличия роли помощника"""
+        """Проверка наличия роли помощника по ID"""
         if not member:
             return False
         
+        # Проверяем по ID роли, если он настроен
+        if Config.HELPER_ROLE_ID > 0:
+            helper_role = member.guild.get_role(Config.HELPER_ROLE_ID)
+            if helper_role and helper_role in member.roles:
+                return True
+        
+        # Фолбэк на проверку по имени, если ID не настроен
         helper_role_name = Config.ROLES['helper']
         return any(role.name == helper_role_name for role in member.roles)
     
     @staticmethod
     def has_player_role(member) -> bool:
-        """Проверка наличия роли игрока"""
+        """Проверка наличия роли игрока по ID"""
         if not member:
             return False
         
+        # Проверяем по ID роли, если он настроен
+        if Config.PLAYER_ROLE_ID > 0:
+            player_role = member.guild.get_role(Config.PLAYER_ROLE_ID)
+            if player_role and player_role in member.roles:
+                return True
+        
+        # Фолбэк на проверку по имени, если ID не настроен
         player_role_name = Config.ROLES['player']
         return any(role.name == player_role_name for role in member.roles)
     

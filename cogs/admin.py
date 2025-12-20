@@ -242,12 +242,20 @@ class AdminCog(commands.Cog):
             return
 
         try:
-            casino_channels = [
-                ch
-                for ch in interaction.guild.channels
-                if isinstance(ch, discord.TextChannel) and ('casino' in ch.name.lower() or 'казино' in ch.name.lower())
-            ]
-            target_channel = casino_channels[0] if casino_channels else interaction.channel
+            # Попытка найти канал по ID, если он настроен в конфиге
+            target_channel = None
+            if Config.CASINO_CHANNEL_ID > 0:
+                target_channel = interaction.guild.get_channel(Config.CASINO_CHANNEL_ID)
+            
+            # Если канал не найден по ID, пробуем найти по названию
+            if not target_channel:
+                casino_channels = [
+                    ch
+                    for ch in interaction.guild.channels
+                    if isinstance(ch, discord.TextChannel) and ('casino' in ch.name.lower() or 'казино' in ch.name.lower())
+                ]
+                target_channel = casino_channels[0] if casino_channels else interaction.channel
+            
             if target_channel and isinstance(target_channel, discord.abc.Messageable):
                 await target_channel.send(embed=embed)
         except Exception as e:
