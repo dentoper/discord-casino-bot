@@ -67,11 +67,11 @@ class CasinoBot(commands.Bot):
         
         # Проверяем базу данных
         if not await StartupChecks.check_database():
-            logger.error("❌ Ошибка подключения к базе данных!")
+            logger.error("❌ Ошибка подключения к базы данных!")
             sys.exit(1)
         
-        # Загружаем расширения
-        await self.load_extensions()
+        # Загружаем Cogs
+        await self.load_cogs()
 
         # Синхронизируем slash-команды
         try:
