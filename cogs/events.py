@@ -5,17 +5,16 @@
 import logging
 import signal
 import sys
-from datetime import datetime
 from typing import Optional
 
 import discord
 from discord.ext import commands
-from discord import Color, Embed, User, Member
+from discord import Color
 
 from config import Config
 from database import db
+from utils.constants import MESSAGES
 from utils.embeds import EmbedBuilder
-from utils.validators import RoleChecker
 
 logger = logging.getLogger(__name__)
 
@@ -143,59 +142,42 @@ class EventsCog(commands.Cog):
             logger.error(f"Ошибка при обработке присоединения участника {member.name}: {e}")
     
     @commands.Cog.listener()
-    async def on_command_error(self, ctx, error):
-        """Обработчик ошибок команд"""
-        
-        # Игнорируем ошибки, связанные с отменой пользователем
+    async def on_command_error(self, ctx: commands.Context, error: commands.CommandError):
+        """Обработчик ошибок prefix-команд (discord.ext.commands).
+
+        Slash-команды обрабатываются через app_commands и не попадают сюда.
+        """
+
         if isinstance(error, commands.CommandOnCooldown):
             embed = EmbedBuilder.create_warning_embed(
                 "⏰ Кулдаун",
-                MESSAGES['cooldown'].format(seconds=int(error.retry_after))
+                MESSAGES['cooldown'].format(seconds=int(error.retry_after)),
             )
-            await ctx.respond(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed)
             return
-        
+
         if isinstance(error, commands.CommandNotFound):
-            # Команда не найдена - не отвечаем
             return
-        
+
         if isinstance(error, commands.MissingPermissions):
-            embed = EmbedBuilder.create_error_embed(
-                "❌ Недостаточно прав",
-                MESSAGES['access_denied']
-            )
-            await ctx.respond(embed=embed, ephemeral=True)
+            embed = EmbedBuilder.create_error_embed("❌ Недостаточно прав", MESSAGES['access_denied'])
+            await ctx.send(embed=embed)
             return
-        
+
         if isinstance(error, commands.UserInputError):
             embed = EmbedBuilder.create_error_embed(
                 "❌ Неверный ввод",
-                f"Неверные параметры команды: {str(error)}"
+                f"Неверные параметры команды: {str(error)}",
             )
-            await ctx.respond(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed)
             return
-        
-        # Обрабатываем пользовательские ошибки валидации
-        if hasattr(error, 'original'):
-            original_error = error.original
-            if isinstance(original_error, Exception):
-                logger.error(f"Ошибка в команде {ctx.command}: {original_error}")
-                
-                embed = EmbedBuilder.create_error_embed(
-                    "❌ Произошла ошибка",
-                    "Попробуйте позже или обратитесь к администратору."
-                )
-                await ctx.respond(embed=embed, ephemeral=True)
-                return
-        
-        # Общие ошибки
+
         logger.error(f"Необработанная ошибка в команде {ctx.command}: {error}")
-        
         embed = EmbedBuilder.create_error_embed(
             "❌ Произошла ошибка",
-            "Попробуйте позже или обратитесь к администратору."
+            "Попробуйте позже или обратитесь к администратору.",
         )
-        await ctx.respond(embed=embed, ephemeral=True)
+        await ctx.send(embed=embed)
     
     @commands.Cog.listener()
     async def on_interaction_error(self, interaction, error):

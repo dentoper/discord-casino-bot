@@ -5,7 +5,6 @@ Discord Casino Bot - Главный файл запуска
 """
 import asyncio
 import logging
-import os
 import sys
 from datetime import datetime
 
@@ -73,7 +72,15 @@ class CasinoBot(commands.Bot):
         
         # Загружаем расширения
         await self.load_extensions()
-        
+
+        # Синхронизируем slash-команды
+        try:
+            synced = await self.tree.sync()
+            logger.info(f"✅ Slash-команды синхронизированы: {len(synced)}")
+        except Exception as e:
+            logger.error(f"❌ Ошибка синхронизации slash-команд: {e}")
+            raise
+
         logger.info("✅ Настройка бота завершена")
     
     async def load_extensions(self):
@@ -186,41 +193,39 @@ class CasinoBot(commands.Bot):
         except Exception as e:
             logger.error(f"Ошибка при отправке приветствия на сервер {guild.name}: {e}")
     
-    async def on_command_error(self, ctx, error):
-        """Глобальный обработчик ошибок команд"""
-        
+    async def on_command_error(self, ctx: commands.Context, error: commands.CommandError):
+        """Глобальный обработчик ошибок prefix-команд.
+
+        Slash-команды реализованы через app_commands и обрабатываются отдельно.
+        """
+
         # Игнорируем ошибки отмены пользователем
         if isinstance(error, commands.CommandOnCooldown):
-            await ctx.respond(
-                f"⏰ Команда на кулдауне. Попробуйте через {error.retry_after:.1f} сек.",
-                ephemeral=True
-            )
+            await ctx.send(f"⏰ Команда на кулдауне. Попробуйте через {error.retry_after:.1f} сек.")
             return
-        
+
         if isinstance(error, commands.CommandNotFound):
-            return  # Команда не найдена - ничего не делаем
-        
+            return
+
         if isinstance(error, commands.MissingPermissions):
-            await ctx.respond("❌ Недостаточно прав для выполнения команды!", ephemeral=True)
+            await ctx.send("❌ Недостаточно прав для выполнения команды!")
             return
-        
+
         if isinstance(error, commands.UserInputError):
-            await ctx.respond(f"❌ Неверные параметры команды: {str(error)}", ephemeral=True)
+            await ctx.send(f"❌ Неверные параметры команды: {str(error)}")
             return
-        
-        # Логируем ошибку
+
         logger.error(f"Ошибка в команде {ctx.command}: {error}")
-        
-        # Отправляем пользовательское сообщение об ошибке
+
         try:
             error_embed = discord.Embed(
                 title="❌ Произошла ошибка",
                 description="Попробуйте позже или обратитесь к администратору.",
-                color=discord.Color.red()
+                color=discord.Color.red(),
             )
-            await ctx.respond(embed=error_embed, ephemeral=True)
+            await ctx.send(embed=error_embed)
         except Exception:
-            pass  # Если не удалось отправить сообщение, просто логируем
+            pass
     
     async def update_status(self):
         """Обновление статуса бота"""

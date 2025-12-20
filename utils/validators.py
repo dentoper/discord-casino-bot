@@ -179,11 +179,14 @@ class Validator:
     
     @staticmethod
     def calculate_new_balance(current_balance: int, bet_amount: int, won: bool, win_multiplier: float = 1.0) -> int:
-        """Расчет нового баланса после игры"""
+        """Расчет нового баланса после игры
+
+        win_multiplier трактуется как выплата относительно ставки (payout = bet_amount * win_multiplier).
+        """
         if won:
-            return current_balance + int(bet_amount * win_multiplier)
-        else:
-            return current_balance - bet_amount
+            payout = int(bet_amount * win_multiplier)
+            return current_balance - bet_amount + payout
+        return current_balance - bet_amount
 
 class RoleChecker:
     """Класс для проверки ролей пользователей"""

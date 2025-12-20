@@ -26,7 +26,7 @@ class AnimationManager:
             
             # Обновляем embed с текущими символами
             symbols_text = " | ".join(current_symbols)
-            embed.description = f"🎰 КРУТИМ СЛОТЫ...\n\n{symbol_text}"
+            embed.description = f"🎰 КРУТИМ СЛОТЫ...\n\n{symbols_text}"
             
             await interaction.edit_original_response(embed=embed)
             await asyncio.sleep(duration)
@@ -64,7 +64,7 @@ class AnimationManager:
                 num = random.randint(1, 6)
                 dice_show.append(f"🎲 {num}")
             
-            dice_text = " + ".join(dice_show) if len(results) > 1 else f"🎲 {dice_show[0]}"
+            dice_text = " + ".join(dice_show) if len(results) > 1 else dice_show[0]
             embed.description = f"🎲 БРОСАЕМ КОСТИ...\n\n{dice_text}"
             
             await interaction.edit_original_response(embed=embed)
@@ -75,7 +75,7 @@ class AnimationManager:
         for result in results:
             final_dice.append(f"🎲 {result}")
         
-        final_text = " + ".join(final_dice) if len(results) > 1 else f"🎲 {final_dice[0]}"
+        final_text = " + ".join(final_dice) if len(results) > 1 else final_dice[0]
         embed.description = f"🎲 РЕЗУЛЬТАТ:\n\n{final_text}"
         await interaction.edit_original_response(embed=embed)
     
