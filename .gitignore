@@ -119,10 +119,7 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
-# Environment variables
-.env
-.env.local
-.env.*.local
+# Environment variables (config moved to config.py)
 .venv
 env/
 venv/

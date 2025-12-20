@@ -95,7 +95,7 @@ pip install -r requirements.txt
 
 ```python
 class Config:
-    DISCORD_TOKEN = 'YOUR_BOT_TOKEN_HERE'  # Замените на ваш токен
+    DISCORD_TOKEN = 'YOUR_TOKEN_HERE'  # Замените YOUR_TOKEN_HERE на ваш реальный токен
     # Остальные настройки...
 ```
 

@@ -300,7 +300,7 @@ class StartupChecks:
     @staticmethod
     async def check_token():
         """Проверка токена бота"""
-        if not Config.DISCORD_TOKEN or Config.DISCORD_TOKEN == 'YOUR_BOT_TOKEN_HERE':
+        if not Config.DISCORD_TOKEN or Config.DISCORD_TOKEN == 'YOUR_TOKEN_HERE':
             logger.error("❌ Токен бота не настроен в config.py")
             return False
         

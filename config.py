@@ -1,18 +1,31 @@
 """
-Конфигурация Discord Casino Bot
-"""
-import os
-from typing import Dict, Any
-from dotenv import load_dotenv
+Discord Casino Bot Configuration
 
-# Загружаем переменные окружения из .env файла
-load_dotenv()
+КАК НАСТРОИТЬ БОТА:
+1. Перейдите на https://discord.com/developers/applications
+2. Откройте ваше приложение (Casino Bot)
+3. В разделе "Bot" скопируйте TOKEN
+4. Вставьте TOKEN в переменную DISCORD_TOKEN ниже (замените содержимое в кавычках)
+5. Скопируйте ID бота (число) в переменную YOUR_BOT_TOKEN_HERE
+6. Получите ID ролей со своего Discord сервера (включить Developer Mode в Settings)
+7. Вставьте ID ролей в переменные PLAYER_ROLE_ID, HELPER_ROLE_ID, ADMIN_ROLE_ID
+8. Запустите бота: python3 -m main.py
+
+ВАЖНО: Никогда не делитесь токенами! Если кто-то получит токен, немедленно смените его в Discord Developer Portal.
+"""
+from typing import Dict, Any
 
 class Config:
     """Класс конфигурации бота"""
     
-    # Discord Bot Token
-    DISCORD_TOKEN = os.getenv('DISCORD_TOKEN')
+    # ========== DISCORD BOT TOKENS ==========
+    # Получите токены из Discord Developer Portal: https://discord.com/developers/applications
+
+    # Основной токен бота (обязательный)
+    DISCORD_TOKEN = "YOUR_TOKEN_HERE"  # Замените YOUR_TOKEN_HERE на реальный токен
+
+    # ID бота (обязательный)
+    YOUR_BOT_TOKEN_HERE = "YOUR_BOT_ID_HERE"  # Замените YOUR_BOT_ID_HERE на реальный ID бота
     
     # Bot Settings
     COMMAND_PREFIX = '/'
@@ -111,8 +124,10 @@ class Config:
     }
     
     # ========== РОЛИ DISCORD ==========
-    # Получить ID роли: нажмите на роль в Discord сервере → копировать ID (включить режим разработчика)
-    
+    # Получить ID роли: включить режим разработчика (Settings → Advanced → Developer Mode)
+    # Нажать правой кнопкой на роль → Copy User ID
+    # Затем вставить ID ниже
+
     # ID роли "Игрок" (выдается всем при первом взаимодействии)
     PLAYER_ROLE_ID = 0  # Замените 0 на реальный ID роли
     
@@ -128,11 +143,9 @@ class Config:
     # ID сервера (гилдии) где работает бот
     GUILD_ID = 0  # Замените 0 на реальный ID сервера (опционально)
 
-# Проверка что токены загружены
-if not Config.DISCORD_TOKEN:
-    raise ValueError("❌ DISCORD_TOKEN не установлен в .env файле!")
+# ========== ПРОВЕРКА ТОКЕНОВ ==========
+if not Config.DISCORD_TOKEN or Config.DISCORD_TOKEN == "YOUR_TOKEN_HERE":
+    raise ValueError("❌ DISCORD_TOKEN не установлен в config.py! Замените 'YOUR_TOKEN_HERE' на реальный токен.")
 
-# Дополнительные токены (если используются)
-YOUR_BOT_TOKEN_HERE = os.getenv('YOUR_BOT_TOKEN_HERE')
-if not YOUR_BOT_TOKEN_HERE:
-    print("⚠️  YOUR_BOT_TOKEN_HERE не установлен в .env файле (опционально)")
+if not Config.YOUR_BOT_TOKEN_HERE or Config.YOUR_BOT_TOKEN_HERE == "YOUR_BOT_ID_HERE":
+    raise ValueError("❌ YOUR_BOT_TOKEN_HERE не установлен в config.py! Замените 'YOUR_BOT_ID_HERE' на реальный ID бота.")
