@@ -3,12 +3,16 @@
 """
 import os
 from typing import Dict, Any
+from dotenv import load_dotenv
+
+# Загружаем переменные окружения из .env файла
+load_dotenv()
 
 class Config:
     """Класс конфигурации бота"""
     
     # Discord Bot Token
-    DISCORD_TOKEN = os.getenv('DISCORD_TOKEN', 'YOUR_BOT_TOKEN_HERE')
+    DISCORD_TOKEN = os.getenv('DISCORD_TOKEN')
     
     # Bot Settings
     COMMAND_PREFIX = '/'
@@ -123,3 +127,12 @@ class Config:
     
     # ID сервера (гилдии) где работает бот
     GUILD_ID = 0  # Замените 0 на реальный ID сервера (опционально)
+
+# Проверка что токены загружены
+if not Config.DISCORD_TOKEN:
+    raise ValueError("❌ DISCORD_TOKEN не установлен в .env файле!")
+
+# Дополнительные токены (если используются)
+YOUR_BOT_TOKEN_HERE = os.getenv('YOUR_BOT_TOKEN_HERE')
+if not YOUR_BOT_TOKEN_HERE:
+    print("⚠️  YOUR_BOT_TOKEN_HERE не установлен в .env файле (опционально)")
