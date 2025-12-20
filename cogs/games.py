@@ -473,5 +473,5 @@ class CoinChoiceView(ui.View):
         self.result = random.choice(["heads", "tails"])
         self.stop()
 
-def setup(bot):
-    bot.add_cog(GameCog(bot))
+async def setup(bot):
+    await bot.add_cog(GameCog(bot))

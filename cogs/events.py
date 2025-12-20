@@ -328,10 +328,10 @@ class StartupChecks:
             logger.error(f"❌ Отсутствуют зависимости: {e}")
             return False
 
-def setup(bot):
+async def setup(bot):
     # Создаем экземпляр кога событий
     events_cog = EventsCog(bot)
-    bot.add_cog(events_cog)
+    await bot.add_cog(events_cog)
     
     # Настраиваем обработчики завершения работы
     events_cog.setup_shutdown_handlers()
