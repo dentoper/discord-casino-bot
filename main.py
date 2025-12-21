@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Discord Casino Bot - Полнофункциональный бот-казино для Discord
-Упрощенная версия: ВСЁ В ОДНОМ ФАЙЛЕ
+Финальная версия: 2 файла (main.py + config.py)
 
 Команды на русском языке:
 /профиль - Просмотр профиля и баланса
@@ -28,7 +28,6 @@ import threading
 import discord
 from discord import app_commands
 from discord.ext import commands
-from discord.interactions import Interaction
 
 # ===== ИМПОРТ КОНФИГУРАЦИИ =====
 from config import (
@@ -50,7 +49,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# ===== БАЗА ДАННЫХ JSON (INLINE) =====
+# ===== БАЗА ДАННЫХ JSON =====
 class Database:
     """JSON база данных для хранения статистики"""
     
@@ -132,7 +131,6 @@ class Database:
         user['net_profit'] += payout - bet
         user['xp'] += 50 if win else 10
         
-        # Добавить запись о результате игры
         self.data['game_results'].append({
             'player_id': discord_id,
             'game_type': game_type,
@@ -181,7 +179,6 @@ class Database:
             }
             leaderboard.append(entry)
         
-        # Сортировка по прибыли
         leaderboard.sort(key=lambda x: x['net_profit'], reverse=True)
         return leaderboard[:limit]
     
@@ -204,8 +201,20 @@ class Database:
 # Глобальный экземпляр базы данных
 db = Database()
 
+# ===== ИНИЦИАЛИЗАЦИЯ БОТА =====
+intents = discord.Intents.default()
+intents.message_content = True
+intents.members = True
+intents.guilds = True
+
+bot = commands.Bot(
+    command_prefix='/',
+    intents=intents,
+    description='Полнофункциональный Discord бот-казино'
+)
+
 # ===== СИСТЕМА ЛОГИРОВАНИЯ В КАНАЛ =====
-async def log_to_channel(bot: commands.Bot, action_type: str, user: discord.User, details: str):
+async def log_to_channel(action_type: str, user: discord.User, details: str):
     """Логировать действие в канал"""
     if not LOGS_CHANNEL_ID:
         return
@@ -222,7 +231,7 @@ async def log_to_channel(bot: commands.Bot, action_type: str, user: discord.User
             timestamp=discord.utils.utcnow()
         )
         embed.set_author(
-            name=f"{user.name}#{user.discriminator}",
+            name=f"{user.name}",
             icon_url=user.avatar.url if user.avatar else None
         )
         
@@ -230,41 +239,7 @@ async def log_to_channel(bot: commands.Bot, action_type: str, user: discord.User
     except Exception as e:
         logger.error(f"Ошибка логирования: {e}")
 
-# ===== ФУНКЦИИ АНИМАЦИЙ =====
-async def animate_slots(interaction: Interaction, embed: discord.Embed, result_symbols: list):
-    """Анимация вращения слотов"""
-    for i in range(5):
-        symbols = [random.choice(SYMBOLS) for _ in range(3)]
-        embed.description = f"🎰 Крутим слоты... [{''.join(symbols)}]"
-        await interaction.edit_original_response(embed=embed)
-        await asyncio.sleep(0.5)
-    
-    embed.description = f"🎰 Результат: [{''.join(result_symbols)}]"
-    await interaction.edit_original_response(embed=embed)
-
-async def animate_dice(interaction: Interaction, embed: discord.Embed, dice_results: list):
-    """Анимация броска костей"""
-    for i in range(3):
-        dice = [random.randint(1, 6), random.randint(1, 6)]
-        embed.description = f"🎲 Бросаем кости... [{dice[0]}] [{dice[1]}]"
-        await interaction.edit_original_response(embed=embed)
-        await asyncio.sleep(0.4)
-    
-    embed.description = f"🎲 Результат: [{dice_results[0]}] [{dice_results[1]}] (Сумма: {sum(dice_results)})"
-    await interaction.edit_original_response(embed=embed)
-
-async def animate_coin(interaction: Interaction, embed: discord.Embed, result: str):
-    """Анимация подбрасывания монеты"""
-    for i in range(3):
-        side = random.choice(['орел', 'решка'])
-        embed.description = f"🪙 Подбрасываем монету... {side.upper()}"
-        await interaction.edit_original_response(embed=embed)
-        await asyncio.sleep(0.3)
-    
-    embed.description = f"🪙 Результат: {'ОРЕЛ' if result == 'heads' else 'РЕШКА'}"
-    await interaction.edit_original_response(embed=embed)
-
-# ===== ИГРОВЫЕ VIEW-КЛАССЫ (ИНТЕРАКТИВНЫЕ КНОПКИ) =====
+# ===== ИНТЕРАКТИВНЫЕ VIEW-КЛАССЫ =====
 class DiceBetView(discord.ui.View):
     def __init__(self, user_id: int, bet: int):
         super().__init__(timeout=30.0)
@@ -273,11 +248,8 @@ class DiceBetView(discord.ui.View):
         self.bet_type = None
         self.bet_value = None
     
-    async def on_timeout(self):
-        self.stop()
-    
     @discord.ui.button(label="Чет/Нечет", style=discord.ButtonStyle.primary)
-    async def parity(self, interaction: Interaction, button: discord.ui.Button):
+    async def parity(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -293,7 +265,7 @@ class DiceBetView(discord.ui.View):
             self.stop()
     
     @discord.ui.button(label="Больше/Меньше 7", style=discord.ButtonStyle.secondary)
-    async def range(self, interaction: Interaction, button: discord.ui.Button):
+    async def range(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -309,7 +281,7 @@ class DiceBetView(discord.ui.View):
             self.stop()
     
     @discord.ui.button(label="Точное число", style=discord.ButtonStyle.success)
-    async def exact(self, interaction: Interaction, button: discord.ui.Button):
+    async def exact(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -331,7 +303,7 @@ class ParityChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Четное", emoji="🔢")
-    async def even(self, interaction: Interaction, button: discord.ui.Button):
+    async def even(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -340,7 +312,7 @@ class ParityChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Нечетное", emoji="🔢")
-    async def odd(self, interaction: Interaction, button: discord.ui.Button):
+    async def odd(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -355,7 +327,7 @@ class RangeChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Больше 7", emoji="⬆️")
-    async def high(self, interaction: Interaction, button: discord.ui.Button):
+    async def high(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -364,7 +336,7 @@ class RangeChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Меньше 7", emoji="⬇️")
-    async def low(self, interaction: Interaction, button: discord.ui.Button):
+    async def low(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -382,7 +354,7 @@ class ExactChoiceView(discord.ui.View):
         placeholder="Выберите число...",
         options=[discord.SelectOption(label=str(i), value=str(i)) for i in range(2, 13)]
     )
-    async def select(self, interaction: Interaction, select: discord.ui.Select):
+    async def select(self, interaction: discord.Interaction, select: discord.ui.Select):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -397,7 +369,7 @@ class CoinChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Орел", emoji="🦅")
-    async def heads(self, interaction: Interaction, button: discord.ui.Button):
+    async def heads(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -406,7 +378,7 @@ class CoinChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Решка", emoji="🪙")
-    async def tails(self, interaction: Interaction, button: discord.ui.Button):
+    async def tails(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -421,7 +393,7 @@ class RouletteColorView(discord.ui.View):
         self.color = None
     
     @discord.ui.button(label="Красный", style=discord.ButtonStyle.danger)
-    async def red(self, interaction: Interaction, button: discord.ui.Button):
+    async def red(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -430,7 +402,7 @@ class RouletteColorView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Черный", style=discord.ButtonStyle.secondary)
-    async def black(self, interaction: Interaction, button: discord.ui.Button):
+    async def black(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -445,7 +417,7 @@ class HolChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Выше", emoji="⬆️", style=discord.ButtonStyle.success)
-    async def higher(self, interaction: Interaction, button: discord.ui.Button):
+    async def higher(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -454,7 +426,7 @@ class HolChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Ниже", emoji="⬇️", style=discord.ButtonStyle.danger)
-    async def lower(self, interaction: Interaction, button: discord.ui.Button):
+    async def lower(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -462,65 +434,30 @@ class HolChoiceView(discord.ui.View):
         await interaction.response.send_message("Вы выбрали ниже!", ephemeral=True)
         self.stop()
 
-# ===== КЛАСС БОТА =====
-class CasinoBot(commands.Bot):
-    """Главный класс бота казино"""
+# ===== ОБРАБОТЧИКИ СОБЫТИЙ =====
+@bot.event
+async def on_ready():
+    """Событие готовности бота"""
+    try:
+        synced = await bot.tree.sync()
+        logger.info(f'✅ Синхронизировано {len(synced)} команд')
+    except Exception as e:
+        logger.error(f'❌ Ошибка синхронизации: {e}')
     
-    def __init__(self):
-        intents = discord.Intents.default()
-        intents.message_content = True
-        intents.members = True
-        intents.guilds = True
-        
-        super().__init__(
-            command_prefix='/',
-            intents=intents,
-            description='Полнофункциональный Discord бот-казино',
-            activity=discord.Activity(
-                type=discord.ActivityType.watching,
-                name="за казино | команды..."
-            )
-        )
-    
-    async def setup_hook(self):
-        """Настройка при запуске"""
-        logger.info("🔧 Инициализация бота...")
-        
-        # Регистрация команд
-        self.tree.add_command(self.profile)
-        self.tree.add_command(self.play)
-        self.tree.add_command(self.daily_bonus)
-        self.tree.add_command(self.leaderboard)
-        self.tree.add_command(self.stats)
-        self.tree.add_command(self.help)
-        self.tree.add_command(self.admin_balance)
-        self.tree.add_command(self.admin_role)
-        self.tree.add_command(self.admin_stats)
-        
-        # Синхронизация команд
-        try:
-            synced = await self.tree.sync()
-            logger.info(f"✅ Синхронизировано {len(synced)} команд")
-        except Exception as e:
-            logger.error(f"❌ Ошибка синхронизации: {e}")
-        
-        logger.info("✅ Бот готов к работе!")
-    
-    async def on_ready(self):
-        """Событие готовности бота"""
-        logger.info(f"""
+    logger.info(f"""
 ╔══════════════════════════════════════════════╗
 ║        🎰 DISCORD CASINO BOT ГОТОВ! 🎰        ║
 ╠══════════════════════════════════════════════╣
-║ Бот: {self.user}                           ║
-║ Серверов: {len(self.guilds)}                              ║
+║ Бот: {bot.user}
+║ Серверов: {len(bot.guilds)}
 ╚══════════════════════════════════════════════╝
-        """)
+    """)
 
 # ===== КОМАНДЫ ИГРОКА =====
 
-@app_commands.command(name="профиль", description="Просмотр профиля и баланса")
-async def profile(self, interaction: discord.Interaction, пользователь: Optional[discord.User] = None):
+@bot.tree.command(name="профиль", description="Просмотр профиля и баланса")
+@app_commands.describe(пользователь="Посмотреть профиль другого пользователя (необязательно)")
+async def profile(interaction: discord.Interaction, пользователь: Optional[discord.User] = None):
     """Просмотреть свой или чужой профиль"""
     try:
         target = пользователь or interaction.user
@@ -530,7 +467,6 @@ async def profile(self, interaction: discord.Interaction, пользовател
             if target.id == interaction.user.id:
                 user_data = db.create_user(target.id, target.name)
                 
-                # Выдать роль игрока
                 if interaction.guild and isinstance(target, discord.Member):
                     role = interaction.guild.get_role(PLAYER_ROLE_ID)
                     if role and role not in target.roles:
@@ -546,15 +482,13 @@ async def profile(self, interaction: discord.Interaction, пользовател
                 )
                 await interaction.response.send_message(embed=embed)
                 
-                # Лог
-                await log_to_channel(interaction.client, "Создание профиля", target, 
+                await log_to_channel("Создание профиля", target, 
                                    f"Новый игрок зарегистрировался с балансом {STARTING_BALANCE} монет")
                 return
             else:
                 await interaction.response.send_message("❌ Пользователь не играл в казино", ephemeral=True)
                 return
         
-        # Создание эмбеда профиля
         embed = discord.Embed(
             title=f"👤 Профиль {user_data['username']}",
             color=discord.Color.blue(),
@@ -574,7 +508,7 @@ async def profile(self, interaction: discord.Interaction, пользовател
         logger.error(f"Ошибка профиля: {e}")
         await interaction.response.send_message("❌ Ошибка при получении профиля", ephemeral=True)
 
-@app_commands.command(name="играть", description="Начать игру в казино")
+@bot.tree.command(name="играть", description="Начать игру в казино")
 @app_commands.describe(
     игра="Выберите игру",
     ставка="Сумма ставки (от 10 до 1000)"
@@ -587,10 +521,9 @@ async def profile(self, interaction: discord.Interaction, пользовател
     app_commands.Choice(name="♻️ Рулетка", value="рулетка"),
     app_commands.Choice(name="⬆️⬇️ Выше/Ниже", value="выше_или_ниже")
 ])
-async def play(self, interaction: discord.Interaction, игра: str, ставка: int):
+async def play(interaction: discord.Interaction, игра: str, ставка: int):
     """Начать игру"""
     try:
-        # Проверка ставки
         if ставка < MIN_BET or ставка > MAX_BET:
             await interaction.response.send_message(
                 f"❌ Ставка должна быть от {MIN_BET} до {MAX_BET} монет!", 
@@ -598,12 +531,10 @@ async def play(self, interaction: discord.Interaction, игра: str, ставк
             )
             return
         
-        await interaction.response.defer(thinking=True)
+        await interaction.response.defer()
         
-        # Получить/создать пользователя
         user_data = db.get_user(interaction.user.id) or db.create_user(interaction.user.id, interaction.user.name)
         
-        # Проверка баланса
         if user_data['balance'] < ставка:
             await interaction.followup.send(
                 f"❌ Недостаточно монет! Ваш баланс: {user_data['balance']}", 
@@ -611,11 +542,9 @@ async def play(self, interaction: discord.Interaction, игра: str, ставк
             )
             return
         
-        # Лог начала игры
-        await log_to_channel(interaction.client, "Игра начата", interaction.user,
+        await log_to_channel("Игра начата", interaction.user,
                           f"Игра: {игра}, Ставка: {ставка} монет")
         
-        # Выполнение игры
         if игра == "слоты":
             await _play_slots(interaction, ставка)
         elif игра == "кости":
@@ -633,8 +562,8 @@ async def play(self, interaction: discord.Interaction, игра: str, ставк
         logger.error(f"Ошибка игры {игра}: {e}")
         await interaction.followup.send("❌ Ошибка при запуске игры", ephemeral=True)
 
-@app_commands.command(name="дневной_бонус", description="Получить ежедневный бонус (50-200 монет)")
-async def daily_bonus(self, interaction: discord.Interaction):
+@bot.tree.command(name="дневной_бонус", description="Получить ежедневный бонус (50-200 монет)")
+async def daily_bonus(interaction: discord.Interaction):
     """Получить ежедневный бонус"""
     try:
         user_data = db.get_user(interaction.user.id) or db.create_user(interaction.user.id, interaction.user.name)
@@ -656,8 +585,7 @@ async def daily_bonus(self, interaction: discord.Interaction):
             
             await interaction.response.send_message(embed=embed)
             
-            # Лог
-            await log_to_channel(interaction.client, "Бонус получен", interaction.user,
+            await log_to_channel("Бонус получен", interaction.user,
                                f"Получено {amount} монет. Новый баланс: {user_data['balance']}")
         else:
             await interaction.response.send_message("❌ Не удалось получить бонус", ephemeral=True)
@@ -666,7 +594,7 @@ async def daily_bonus(self, interaction: discord.Interaction):
         logger.error(f"Ошибка бонуса: {e}")
         await interaction.response.send_message("❌ Ошибка при получении бонуса", ephemeral=True)
 
-@app_commands.command(name="лидерборд", description="Таблица лидеров по игрокам")
+@bot.tree.command(name="лидерборд", description="Таблица лидеров по игрокам")
 @app_commands.describe(игра="Фильтр по игре (необязательно)")
 @app_commands.choices(игра=[
     app_commands.Choice(name="Все игры", value="all"),
@@ -674,14 +602,14 @@ async def daily_bonus(self, interaction: discord.Interaction):
     app_commands.Choice(name="🎲 Кости", value="кости"),
     app_commands.Choice(name="🪙 Монетка", value="монетка"),
 ])
-async def leaderboard(self, interaction: discord.Interaction, игра: Optional[str] = None):
+async def leaderboard(interaction: discord.Interaction, игра: Optional[str] = None):
     """Показать таблицу лидеров"""
     try:
         players = db.get_leaderboard(game_type=игра, limit=10)
         
         embed = discord.Embed(
             title="🏆 Таблица Лидеров",
-            description=f"Топ-10 игроков{' по ' + игра if игра != 'all' else ''}",
+            description=f"Топ-10 игроков{' по ' + игра if игра and игра != 'all' else ''}",
             color=discord.Color.gold()
         )
         
@@ -698,8 +626,8 @@ async def leaderboard(self, interaction: discord.Interaction, игра: Optional
         logger.error(f"Ошибка лидерборда: {e}")
         await interaction.response.send_message("❌ Ошибка при получении лидерборда", ephemeral=True)
 
-@app_commands.command(name="статистика", description="Ваша статистика по играм")
-async def stats(self, interaction: discord.Interaction):
+@bot.tree.command(name="статистика", description="Ваша статистика по играм")
+async def stats(interaction: discord.Interaction):
     """Показать подробную статистику"""
     try:
         user_data = db.get_user(interaction.user.id)
@@ -730,20 +658,19 @@ async def stats(self, interaction: discord.Interaction):
         logger.error(f"Ошибка статистики: {e}")
         await interaction.response.send_message("❌ Ошибка при получении статистики", ephemeral=True)
 
-@app_commands.command(name="помощь", description="Вызвать администрацию и модераторов")
-async def help(self, interaction: discord.Interaction):
+@bot.tree.command(name="помощь", description="Вызвать администрацию и модераторов")
+async def help_command(interaction: discord.Interaction):
     """Вызвать администрацию"""
     try:
         if not ADMIN_CALL_CHANNEL_ID:
             await interaction.response.send_message("❌ Канал помощи не настроен", ephemeral=True)
             return
         
-        channel = interaction.client.get_channel(ADMIN_CALL_CHANNEL_ID)
+        channel = bot.get_channel(ADMIN_CALL_CHANNEL_ID)
         if not channel:
             await interaction.response.send_message("❌ Канал не найден", ephemeral=True)
             return
         
-        # Создать эмбед
         embed = discord.Embed(
             title="🆘 ВЫЗОВ АДМИНИСТРАЦИИ",
             description=f"{interaction.user.mention} просит помощь!",
@@ -751,7 +678,6 @@ async def help(self, interaction: discord.Interaction):
             timestamp=discord.utils.utcnow()
         )
         
-        # Упомянуть роли
         mentions = []
         if ADMIN_ROLE_ID:
             role = interaction.guild.get_role(ADMIN_ROLE_ID)
@@ -765,11 +691,9 @@ async def help(self, interaction: discord.Interaction):
         mention_text = " ".join(mentions) if mentions else "@администрация"
         await channel.send(f"{mention_text}", embed=embed)
         
-        # Подтверждение
         await interaction.response.send_message("✅ Администрация вызвана! Проверьте канал помощи.")
         
-        # Лог
-        await log_to_channel(interaction.client, "Вызов администрации", interaction.user,
+        await log_to_channel("Вызов администрации", interaction.user,
                           f"Вызвана помощь в канале {channel.mention}")
     
     except Exception as e:
@@ -778,12 +702,15 @@ async def help(self, interaction: discord.Interaction):
 
 # ===== АДМИН КОМАНДЫ =====
 
-@app_commands.command(name="админ_баланс", description="Установить баланс пользователю")
+@bot.tree.command(name="админ_баланс", description="Установить баланс пользователю")
 @app_commands.describe(пользователь="@упомяните пользователя", сумма="Новый баланс")
-async def admin_balance(self, interaction: discord.Interaction, пользователь: discord.User, сумма: int):
+async def admin_balance(interaction: discord.Interaction, пользователь: discord.User, сумма: int):
     """Админ: установить баланс"""
     try:
-        # Проверка прав
+        if not isinstance(interaction.user, discord.Member):
+            await interaction.response.send_message("❌ Команда доступна только на сервере!", ephemeral=True)
+            return
+            
         if not any(role.id in [ADMIN_ROLE_ID, MODERATOR_ROLE_ID] for role in interaction.user.roles):
             await interaction.response.send_message("❌ У вас нет прав администратора!", ephemeral=True)
             return
@@ -806,25 +733,26 @@ async def admin_balance(self, interaction: discord.Interaction, пользова
         
         await interaction.response.send_message(embed=embed)
         
-        # Лог
-        await log_to_channel(interaction.client, "Изменение баланса", interaction.user,
+        await log_to_channel("Изменение баланса", interaction.user,
                           f"{пользователь.mention}: {old_balance} → {сумма} монет")
     
     except Exception as e:
         logger.error(f"Ошибка установки баланса: {e}")
         await interaction.response.send_message("❌ Ошибка", ephemeral=True)
 
-@app_commands.command(name="админ_роль", description="Выдать роль пользователю")
+@bot.tree.command(name="админ_роль", description="Выдать роль пользователю")
 @app_commands.describe(пользователь="@упомяните пользователя", роль="Название роли")
-async def admin_role(self, interaction: discord.Interaction, пользователь: discord.Member, роль: str):
+async def admin_role(interaction: discord.Interaction, пользователь: discord.Member, роль: str):
     """Админ: выдать роль"""
     try:
-        # Проверка прав
+        if not isinstance(interaction.user, discord.Member):
+            await interaction.response.send_message("❌ Команда доступна только на сервере!", ephemeral=True)
+            return
+            
         if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
             await interaction.response.send_message("❌ Только администратор может выдавать роли!", ephemeral=True)
             return
         
-        # Найти роль
         role_obj = discord.utils.get(interaction.guild.roles, name=роль)
         if not role_obj:
             await interaction.response.send_message("❌ Роль не найдена!", ephemeral=True)
@@ -840,19 +768,21 @@ async def admin_role(self, interaction: discord.Interaction, пользоват�
         
         await interaction.response.send_message(embed=embed)
         
-        # Лог
-        await log_to_channel(interaction.client, "Выдача роли", interaction.user,
+        await log_to_channel("Выдача роли", interaction.user,
                           f"{пользователь.mention} получил роль {роль}")
     
     except Exception as e:
         logger.error(f"Ошибка выдачи роли: {e}")
         await interaction.response.send_message("❌ Ошибка", ephemeral=True)
 
-@app_commands.command(name="админ_статистика", description="Статистика казино")
-async def admin_stats(self, interaction: discord.Interaction):
+@bot.tree.command(name="админ_статистика", description="Статистика казино")
+async def admin_stats(interaction: discord.Interaction):
     """Админ: статистика казино"""
     try:
-        # Проверка прав
+        if not isinstance(interaction.user, discord.Member):
+            await interaction.response.send_message("❌ Команда доступна только на сервере!", ephemeral=True)
+            return
+            
         if not any(role.id in [ADMIN_ROLE_ID, MODERATOR_ROLE_ID] for role in interaction.user.roles):
             await interaction.response.send_message("❌ У вас нет прав!", ephemeral=True)
             return
@@ -876,23 +806,20 @@ async def admin_stats(self, interaction: discord.Interaction):
 
 # ===== ФУНКЦИИ ИГР =====
 
-async def _play_slots(interaction: Interaction, bet: int):
+async def _play_slots(interaction: discord.Interaction, bet: int):
     """Игра в слоты"""
     symbols = [random.choice(SYMBOLS) for _ in range(3)]
     
-    # Проверка выигрыша
     pattern = ''.join(symbols)
     multiplier = SLOT_PATTERNS.get(pattern, 0)
     win = multiplier > 0
     payout = int(bet * multiplier) if win else 0
     
-    # Обновить баланс
     user_data = db.get_user(interaction.user.id)
     new_balance = user_data['balance'] - bet + payout
     db.update_balance(interaction.user.id, new_balance)
     db.add_game_result(interaction.user.id, 'слоты', bet, win, payout)
     
-    # Создать эмбед
     embed = discord.Embed(
         title="🎰 СЛОТЫ",
         description=f"Ставка: {bet} монет\nРезультат: {''.join(symbols)}",
@@ -908,13 +835,11 @@ async def _play_slots(interaction: Interaction, bet: int):
     
     await interaction.followup.send(embed=embed)
     
-    # Лог
-    await log_to_channel(interaction.client, "Игра в слоты", interaction.user,
+    await log_to_channel("Игра в слоты", interaction.user,
                       f"Ставка: {bet} | Результат: {'ВЫИГРЫШ +' + str(payout) if win else 'ПРОИГРЫШ'} | Баланс: {new_balance}")
 
-async def _play_dice(interaction: Interaction, bet: int):
+async def _play_dice(interaction: discord.Interaction, bet: int):
     """Игра в кости"""
-    # Выбор типа ставки
     view = DiceBetView(interaction.user.id, bet)
     embed = discord.Embed(
         title="🎲 КОСТИ",
@@ -929,11 +854,9 @@ async def _play_dice(interaction: Interaction, bet: int):
         await interaction.followup.send("⏰ Время выбора истекло", ephemeral=True)
         return
     
-    # Бросок костей
     dice = [random.randint(1, 6), random.randint(1, 6)]
     total = sum(dice)
     
-    # Проверка выигрыша
     win = False
     multiplier = 2.0
     
@@ -947,13 +870,11 @@ async def _play_dice(interaction: Interaction, bet: int):
     
     payout = int(bet * multiplier) if win else 0
     
-    # Обновить баланс
     user_data = db.get_user(interaction.user.id)
     new_balance = user_data['balance'] - bet + payout
     db.update_balance(interaction.user.id, new_balance)
     db.add_game_result(interaction.user.id, 'кости', bet, win, payout)
     
-    # Эмбед
     embed = discord.Embed(
         title="🎲 КОСТИ",
         description=f"Результат: [{dice[0]}] [{dice[1]}] (Сумма: {total})",
@@ -969,13 +890,11 @@ async def _play_dice(interaction: Interaction, bet: int):
     
     await interaction.followup.send(embed=embed)
     
-    # Лог
-    await log_to_channel(interaction.client, "Игра в кости", interaction.user,
+    await log_to_channel("Игра в кости", interaction.user,
                       f"Ставка: {bet} | Результат: {'ВЫИГРЫШ +' + str(payout) if win else 'ПРОИГРЫШ'} | Баланс: {new_balance}")
 
-async def _play_coin(interaction: Interaction, bet: int):
+async def _play_coin(interaction: discord.Interaction, bet: int):
     """Игра в монетку"""
-    # Выбор стороны
     view = CoinChoiceView(interaction.user.id)
     embed = discord.Embed(
         title="🪙 МОНЕТКА",
@@ -990,18 +909,15 @@ async def _play_coin(interaction: Interaction, bet: int):
         await interaction.followup.send("⏰ Время выбора истекло", ephemeral=True)
         return
     
-    # Подбрасывание
     result = random.choice(['heads', 'tails'])
     win = view.choice == result
     payout = bet * 2 if win else 0
     
-    # Обновить баланс
     user_data = db.get_user(interaction.user.id)
     new_balance = user_data['balance'] - bet + payout
     db.update_balance(interaction.user.id, new_balance)
     db.add_game_result(interaction.user.id, 'монетка', bet, win, payout)
     
-    # Эмбед
     embed = discord.Embed(
         title="🪙 МОНЕТКА",
         description=f"Ваш выбор: {'ОРЕЛ' if view.choice == 'heads' else 'РЕШКА'}\nРезультат: {'ОРЕЛ' if result == 'heads' else 'РЕШКА'}",
@@ -1017,26 +933,22 @@ async def _play_coin(interaction: Interaction, bet: int):
     
     await interaction.followup.send(embed=embed)
     
-    # Лог
-    await log_to_channel(interaction.client, "Игра в монетку", interaction.user,
+    await log_to_channel("Игра в монетку", interaction.user,
                       f"Ставка: {bet} | Результат: {'ВЫИГРЫШ +' + str(payout) if win else 'ПРОИГРЫШ'} | Баланс: {new_balance}")
 
-async def _play_blackjack(interaction: Interaction, bet: int):
+async def _play_blackjack(interaction: discord.Interaction, bet: int):
     """Игра в блэкджек"""
-    # Раздача карт
     player_cards = [random.choice(CARD_RANKS), random.choice(CARD_RANKS)]
     dealer_cards = [random.choice(CARD_RANKS), random.choice(CARD_RANKS)]
     
     player_total = sum(CARD_VALUES[card] for card in player_cards)
     dealer_total = sum(CARD_VALUES[card] for card in dealer_cards)
     
-    # Учет тузов
     if 'A' in player_cards and player_total + 10 <= 21:
         player_total += 10
     if 'A' in dealer_cards and dealer_total + 10 <= 21:
         dealer_total += 10
     
-    # Проверка победы
     win = False
     push = False
     multiplier = 2.0
@@ -1055,7 +967,6 @@ async def _play_blackjack(interaction: Interaction, bet: int):
     
     payout = int(bet * multiplier) if win and not push else bet if push else 0
     
-    # Обновить баланс
     user_data = db.get_user(interaction.user.id)
     if push:
         new_balance = user_data['balance']
@@ -1064,7 +975,6 @@ async def _play_blackjack(interaction: Interaction, bet: int):
         db.update_balance(interaction.user.id, new_balance)
         db.add_game_result(interaction.user.id, 'блэкджек', bet, win, payout)
     
-    # Эмбед
     embed = discord.Embed(
         title="🃏 БЛЭКДЖЕК",
         color=discord.Color.green() if win else discord.Color.red()
@@ -1084,14 +994,12 @@ async def _play_blackjack(interaction: Interaction, bet: int):
     
     await interaction.followup.send(embed=embed)
     
-    # Лог
     if not push:
-        await log_to_channel(interaction.client, "Игра в блэкджек", interaction.user,
+        await log_to_channel("Игра в блэкджек", interaction.user,
                           f"Ставка: {bet} | Результат: {'ВЫИГРЫШ +' + str(payout) if win else 'ПРОИГРЫШ'} | Баланс: {new_balance}")
 
-async def _play_roulette(interaction: Interaction, bet: int):
+async def _play_roulette(interaction: discord.Interaction, bet: int):
     """Игра в рулетку"""
-    # Выбор цвета
     view = RouletteColorView(interaction.user.id)
     embed = discord.Embed(
         title="♻️ РУЛЕТКА",
@@ -1106,20 +1014,17 @@ async def _play_roulette(interaction: Interaction, bet: int):
         await interaction.followup.send("⏰ Время выбора истекло", ephemeral=True)
         return
     
-    # Вращение
     winning_number = random.choice(ROULETTE_NUMBERS)
     winning_color = ROULETTE_COLORS[winning_number]
     
     win = view.color == winning_color
     payout = bet * 2 if win else 0
     
-    # Обновить баланс
     user_data = db.get_user(interaction.user.id)
     new_balance = user_data['balance'] - bet + payout
     db.update_balance(interaction.user.id, new_balance)
     db.add_game_result(interaction.user.id, 'рулетка', bet, win, payout)
     
-    # Эмбед
     embed = discord.Embed(
         title="♻️ РУЛЕТКА",
         description=f"Выпало: {winning_number} ({winning_color})",
@@ -1135,13 +1040,11 @@ async def _play_roulette(interaction: Interaction, bet: int):
     
     await interaction.followup.send(embed=embed)
     
-    # Лог
-    await log_to_channel(interaction.client, "Игра в рулетку", interaction.user,
+    await log_to_channel("Игра в рулетку", interaction.user,
                       f"Ставка: {bet} | Цвет: {view.color} | Результат: {'ВЫИГРЫШ +' + str(payout) if win else 'ПРОИГРЫШ'} | Баланс: {new_balance}")
 
-async def _play_hol(interaction: Interaction, bet: int):
+async def _play_hol(interaction: discord.Interaction, bet: int):
     """Игра 'Выше или ниже'"""
-    # Первая карта
     current_card = random.choice(CARD_RANKS)
     
     view = HolChoiceView(interaction.user.id)
@@ -1158,7 +1061,6 @@ async def _play_hol(interaction: Interaction, bet: int):
         await interaction.followup.send("⏰ Время выбора истекло", ephemeral=True)
         return
     
-    # Вторая карта
     next_card = random.choice(CARD_RANKS)
     
     current_value = CARD_VALUES[current_card]
@@ -1167,19 +1069,16 @@ async def _play_hol(interaction: Interaction, bet: int):
     win = (next_value > current_value and view.choice == 'higher') or \
           (next_value < current_value and view.choice == 'lower')
     
-    # Учет равенства
     if next_value == current_value:
         win = False
     
     payout = bet * 2 if win else 0
     
-    # Обновить баланс
     user_data = db.get_user(interaction.user.id)
     new_balance = user_data['balance'] - bet + payout
     db.update_balance(interaction.user.id, new_balance)
     db.add_game_result(interaction.user.id, 'выше_или_ниже', bet, win, payout)
     
-    # Эмбед
     embed = discord.Embed(
         title="⬆️⬇️ ВЫШЕ ИЛИ НИЖЕ",
         description=f"Первая: {current_card}\nВторая: {next_card}",
@@ -1195,22 +1094,20 @@ async def _play_hol(interaction: Interaction, bet: int):
     
     await interaction.followup.send(embed=embed)
     
-    # Лог
-    await log_to_channel(interaction.client, "Игра 'Выше/Ниже'", interaction.user,
+    await log_to_channel("Игра 'Выше/Ниже'", interaction.user,
                       f"Ставка: {bet} | Результат: {'ВЫИГРЫШ +' + str(payout) if win else 'ПРОИГРЫШ'} | Баланс: {new_balance}")
 
 # ===== ГЛАВНАЯ ФУНКЦИЯ =====
-def main():
+async def main():
     """Запуск бота"""
     if DISCORD_TOKEN == "YOUR_TOKEN_HERE":
         logger.error("❌ Токен не установлен! Замените 'YOUR_TOKEN_HERE' в config.py")
         return
     
-    bot = CasinoBot()
-    
     try:
         logger.info("🚀 Запуск бота...")
-        bot.run(DISCORD_TOKEN, log_handler=None)
+        async with bot:
+            await bot.start(DISCORD_TOKEN)
     except discord.LoginFailure:
         logger.error("❌ Неверный токен бота!")
     except Exception as e:
@@ -1219,4 +1116,4 @@ def main():
         logger.info("👋 Бот остановлен")
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
