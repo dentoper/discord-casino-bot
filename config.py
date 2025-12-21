@@ -4,148 +4,121 @@ Discord Casino Bot Configuration
 КАК НАСТРОИТЬ БОТА:
 1. Перейдите на https://discord.com/developers/applications
 2. Откройте ваше приложение (Casino Bot)
-3. В разделе "Bot" скопируйте TOKEN
-4. Вставьте TOKEN в переменную DISCORD_TOKEN ниже (замените содержимое в кавычках)
-5. Скопируйте ID бота (число) в переменную YOUR_BOT_TOKEN_HERE
-6. Получите ID ролей со своего Discord сервера (включить Developer Mode в Settings)
-7. Вставьте ID ролей в переменные PLAYER_ROLE_ID, HELPER_ROLE_ID, ADMIN_ROLE_ID
-8. Запустите бота: python3 -m main.py
-
-ВАЖНО: Никогда не делитесь токенами! Если кто-то получит токен, немедленно смените его в Discord Developer Portal.
+3. В разделе "Bot" скопируйте Token
+4. Вставьте DISCORD_TOKEN ниже
+5. Получите ID для каналов и ролей (включите Developer Mode)
+6. Вставьте реальные ID вместо 0
+7. Запустите бота: python3 main.py
 """
-from typing import Dict, Any
 
-class Config:
-    """Класс конфигурации бота"""
-    
-    # ========== DISCORD BOT TOKENS ==========
-    # Получите токены из Discord Developer Portal: https://discord.com/developers/applications
+# ========== ТОКЕНЫ ==========
+DISCORD_TOKEN = "YOUR_TOKEN_HERE"  # Замените на реальный токен
 
-    # Основной токен бота (обязательный)
-    DISCORD_TOKEN = "YOUR_TOKEN_HERE"  # Замените YOUR_TOKEN_HERE на реальный токен
+# ========== ID КАНАЛОВ ==========
+LOGS_CHANNEL_ID = 0  # ID канала для логирования действий казино
+ADMIN_CALL_CHANNEL_ID = 0  # ID канала для вызовов администрации
+CASINO_CHANNEL_ID = 0  # ID канала казино (необязательно)
 
-    # ID бота (обязательный)
-    YOUR_BOT_TOKEN_HERE = "YOUR_BOT_ID_HERE"  # Замените YOUR_BOT_ID_HERE на реальный ID бота
-    
-    # Bot Settings
-    COMMAND_PREFIX = '/'
-    BOT_DESCRIPTION = 'Полнофункциональный Discord бот-казино с играми и системой ролей'
-    
-    # Database
-    DATABASE_PATH = 'stats.json'
-    
-    # Game Settings
-    STARTING_BALANCE = 500
-    MINIMUM_BET = 10
-    
-    # Level limits
-    LEVEL_LIMITS = {
-        1: 1000,      # Bronze
-        2: 2500,      # Silver  
-        3: 5000,      # Gold
-        4: 10000      # Platinum
-    }
-    
-    # Daily bonus
-    DAILY_BONUS_MIN = 50
-    DAILY_BONUS_MAX = 200
-    DAILY_BONUS_COOLDOWN = 24 * 60 * 60  # 24 hours in seconds
-    
-    # Role names
-    ROLES = {
-        'player': 'Игрок',
-        'helper': 'Помощник', 
-        'admin': 'Администратор'
-    }
-    
-    # Rating thresholds (XP required)
-    RATING_THRESHOLDS = {
-        'Bronze': 0,
-        'Silver': 1000,
-        'Gold': 5000,
-        'Platinum': 15000
-    }
-    
-    # XP per game win/lose
-    XP_REWARD = {
-        'win': 50,
-        'lose': 10
-    }
-    
-    # Game types
-    GAME_TYPES = [
-        'slots', 'dice', 'coin', 'blackjack', 'roulette', 'hol'
-    ]
-    
-    # Colors for embeds
-    EMBED_COLORS = {
-        'success': 0x00ff00,    # Green
-        'error': 0xff0000,      # Red
-        'info': 0x0099ff,       # Blue
-        'warning': 0xffff00,    # Yellow
-        'casino': 0xff6600      # Orange
-    }
-    
-    # Command cooldown in seconds
-    COMMAND_COOLDOWN = 3
-    
-    # Animation timings
-    ANIMATION_TIMINGS = {
-        'slots': [0.7] * 10,           # 10 frames
-        'coin': [0.5] * 5,             # 5 frames
-        'dice': [0.4] * 7,             # 7 frames
-        'roulette': [0.6] * 10         # 10 frames
-    }
-    
-    # Slot symbols and multipliers
-    SLOT_SYMBOLS = {
-        '🍒': 2,     # Cherry - lowest
-        '🍊': 3,     # Orange
-        '🍋': 4,     # Lemon
-        '🍌': 5,     # Watermelon
-        '⭐': 10,    # Star
-        '💎': 20     # Diamond - highest
-    }
-    
-    # Card suits and ranks
-    CARD_SUITS = ['♠️', '♥️', '♦️', '♣️']
-    CARD_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
-    
-    # Roulette wheel
-    ROULETTE_NUMBERS = list(range(37))  # 0-36
-    ROULETTE_COLORS = {
-        0: 'green',
-        1: 'red', 2: 'black', 3: 'red', 4: 'black', 5: 'red', 6: 'black',
-        7: 'red', 8: 'black', 9: 'red', 10: 'black', 11: 'black', 12: 'red',
-        13: 'black', 14: 'red', 15: 'black', 16: 'red', 17: 'black', 18: 'red',
-        19: 'red', 20: 'black', 21: 'red', 22: 'black', 23: 'red', 24: 'black',
-        25: 'red', 26: 'black', 27: 'red', 28: 'black', 29: 'black', 30: 'red',
-        31: 'black', 32: 'red', 33: 'black', 34: 'red', 35: 'black', 36: 'red'
-    }
-    
-    # ========== РОЛИ DISCORD ==========
-    # Получить ID роли: включить режим разработчика (Settings → Advanced → Developer Mode)
-    # Нажать правой кнопкой на роль → Copy User ID
-    # Затем вставить ID ниже
+# ========== ID РОЛЕЙ ==========
+PLAYER_ROLE_ID = 0  # ID роли Игрок
+ADMIN_ROLE_ID = 0  # ID роли Администратор
+MODERATOR_ROLE_ID = 0  # ID роли Модератор
 
-    # ID роли "Игрок" (выдается всем при первом взаимодействии)
-    PLAYER_ROLE_ID = 0  # Замените 0 на реальный ID роли
-    
-    # ID роли "Помощник" (VIP игроки с повышенными лимитами)
-    HELPER_ROLE_ID = 0  # Замените 0 на реальный ID роли
-    
-    # ID роли "Администратор" (полный контроль над ботом)
-    ADMIN_ROLE_ID = 0  # Замените 0 на реальный ID роли
-    
-    # ID канала для объявлений казино
-    CASINO_CHANNEL_ID = 0  # Замените 0 на реальный ID канала
-    
-    # ID сервера (гилдии) где работает бот
-    GUILD_ID = 0  # Замените 0 на реальный ID сервера (опционально)
+# ========== ЭКОНОМИКА КАЗИНО ==========
+STARTING_BALANCE = 500  # Стартовый баланс новых игроков
+MIN_BET = 10  # Минимальная ставка
+MAX_BET = 1000  # Максимальная ставка
+DAILY_BONUS_MIN = 50  # Минимальный ежедневный бонус
+DAILY_BONUS_MAX = 200  # Максимальный ежедневный бонус
+DAILY_BONUS_COOLDOWN = 86400  # Кулдаун бонуса в секундах (24 часа)
 
-# ========== ПРОВЕРКА ТОКЕНОВ ==========
-if not Config.DISCORD_TOKEN or Config.DISCORD_TOKEN == "YOUR_TOKEN_HERE":
-    raise ValueError("❌ DISCORD_TOKEN не установлен в config.py! Замените 'YOUR_TOKEN_HERE' на реальный токен.")
+# ========== ПРАВА РОЛЕЙ ==========
+ROLE_LIMITS = {
+    PLAYER_ROLE_ID: MAX_BET,
+    ADMIN_ROLE_ID: 5000,  # Админы могут ставить больше
+}
 
-if not Config.YOUR_BOT_TOKEN_HERE or Config.YOUR_BOT_TOKEN_HERE == "YOUR_BOT_ID_HERE":
-    raise ValueError("❌ YOUR_BOT_TOKEN_HERE не установлен в config.py! Замените 'YOUR_BOT_ID_HERE' на реальный ID бота.")
+# ========== СИМВОЛЫ ИГР ==========
+SYMBOLS = ['🍒', '🍊', '🍋', '🍌', '⭐', '💎']
+
+# Вероятности и множители (в зависимости от редкости)
+SLOT_PATTERNS = {
+    '🍒🍒🍒': 1.5,
+    '🍊🍊🍊': 2.0,
+    '🍋🍋🍋': 3.0,
+    '🍌🍌🍌': 4.0,
+    '⭐⭐⭐': 5.0,
+    '💎💎💎': 10.0,
+}
+
+# ========== МАСТИ И ДОСТОИНСТВА КАРТ ==========
+CARD_SUITS = ['♠️', '♥️', '♦️', '♣️']
+CARD_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+CARD_VALUES = {
+    'A': 1, '2': 2, '3': 3, '4': 4, '5': 5,
+    '6': 6, '7': 7, '8': 8, '9': 9, '10': 10,
+    'J': 10, 'Q': 10, 'K': 10
+}
+
+# ========== РУЛЕТКА ==========
+ROULETTE_NUMBERS = list(range(37))  # 0-36
+ROULETTE_COLORS = {
+    0: 'green',
+    1: 'red', 2: 'black', 3: 'red', 4: 'black', 5: 'red', 6: 'black',
+    7: 'red', 8: 'black', 9: 'red', 10: 'black', 11: 'black', 12: 'red',
+    13: 'black', 14: 'red', 15: 'black', 16: 'red', 17: 'black', 18: 'red',
+    19: 'red', 20: 'black', 21: 'red', 22: 'black', 23: 'red', 24: 'black',
+    25: 'red', 26: 'black', 27: 'red', 28: 'black', 29: 'black', 30: 'red',
+    31: 'black', 32: 'red', 33: 'black', 34: 'red', 35: 'black', 36: 'red'
+}
+
+# ========== ИГРЫ ==========
+GAMES = ['слоты', 'кости', 'монетка', 'блэкджек', 'рулетка', 'выше_или_ниже']
+
+# ========== ЦВЕТА EMBED ==========
+COLORS = {
+    'success': 0x00ff00,  # Зеленый
+    'error': 0xff0000,    # Красный
+    'info': 0x0099ff,     # Синий
+    'warning': 0xffff00,  # Желтый
+}
+
+# ========== СООБЩЕНИЯ ==========
+MESSAGES = {
+    # Команды
+    'профиль_создан': '✅ Профиль создан! Начальный баланс: {balance} монет',
+    'недостаточно_денег': '❌ Недостаточно денег! Ваш баланс: {balance}', 
+    'выигрыш': '🎉 ВЫИГРЫШ! Вы выиграли {amount} монет!',
+    'проигрыш': '😢 Вы проиграли {amount} монет...',
+    'игра_началась': '🎮 Игра началась: {game} (Ставка: {bet})',
+    'игра_завершена': '🏁 Игра завершена: {game} (Результат: {result})',
+    'баланс_изменен': '💰 Баланс изменен: {old_balance} → {new_balance}',
+    'роль_выдана': '👑 Роль {role} выдана пользователю {user}',
+    
+    # Бонусы
+    'бонус_получен': '🎁 Бонус получен: {amount} монет!',
+    'бонус_недоступен': '⏰ Бонус будет доступен через: {time}',
+    'бонус_переполнение': '📅 Вы уже получили бонус сегодня',
+    
+    # Ошибки
+    'ошибка_ставки': '❌ Неверная ставка! Минимум: {min}, максимум: {max}',
+    'ошибка_игры': '❌ Ошибка игры: {error}',
+    'ошибка_баланса': '❌ Ошибка баланса: {error}',
+    'ошибка_базы': '❌ Ошибка базы данных: {error}',
+    
+    # Админ команды
+    'баланс_установлен': '✅ Баланс пользователя {user} установлен: {balance}',
+    'роль_добавлена': '✅ Роль {role} добавлена пользователю {user}',
+    'статистика_сервер': '📊 Статистика казино:\nИгроков: {players}\nИгр: {games}\nВыигрыши: {wins}',
+    
+    # Помощь
+    'помощь_вызвана': '🆘 Администрация вызвана пользователем {user}',
+    'помощь_канал_не_найден': '❌ Канал помощи не настроен',
+}
+
+# ========== ВАЛИДАЦИЯ ТОКЕНОВ ==========
+if DISCORD_TOKEN == "YOUR_TOKEN_HERE":
+    raise ValueError("❌ DISCORD_TOKEN не установлен! Замените 'YOUR_TOKEN_HERE' на реальный токен.")
+
+if not DISCORD_TOKEN:
+    raise ValueError("❌ DISCORD_TOKEN пуст! Вставьте токен бота.")
