@@ -13,6 +13,11 @@ Discord Casino Bot - Полнофункциональный бот-казино 
 /админ_баланс [@юзер] [сумма] - Установить баланс
 /админ_роль [@юзер] [роль] - Выдать роль
 /админ_статистика - Статистика казино
+/казино_каналы_создать - Создать каналы казино
+/казино_каналы_проверить - Проверить каналы казино
+/казино_канал_лог [канал] - Установить канал логирования
+/казино_канал_админ [канал] - Установить канал админ-вызовов
+/казино_канал_игра [канал] - Установить канал игр
 """
 
 import asyncio
@@ -36,7 +41,8 @@ from config import (
     PLAYER_ROLE_ID, ADMIN_ROLE_ID, MODERATOR_ROLE_ID,
     STARTING_BALANCE, MIN_BET, MAX_BET, DAILY_BONUS_MIN, DAILY_BONUS_MAX, DAILY_BONUS_COOLDOWN,
     SYMBOLS, SLOT_PATTERNS, CARD_SUITS, CARD_RANKS, CARD_VALUES,
-    ROULETTE_NUMBERS, ROULETTE_COLORS, GAMES, COLORS, MESSAGES
+    ROULETTE_NUMBERS, ROULETTE_COLORS, GAMES, COLORS, MESSAGES,
+    AUTO_CREATE_CHANNELS, CHANNEL_NAMES, CHANNEL_TOPICS
 )
 
 # ===== ИМПОРТ БАЗЫ ДАННЫХ =====
@@ -280,7 +286,7 @@ class DiceBetView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Чет/Нечет", style=discord.ButtonStyle.primary)
-    async def parity(self, interaction: Interaction, button: discord.ui.Button):
+    async def parity(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -296,7 +302,7 @@ class DiceBetView(discord.ui.View):
             self.stop()
     
     @discord.ui.button(label="Больше/Меньше 7", style=discord.ButtonStyle.secondary)
-    async def range(self, interaction: Interaction, button: discord.ui.Button):
+    async def range(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -312,7 +318,7 @@ class DiceBetView(discord.ui.View):
             self.stop()
     
     @discord.ui.button(label="Точное число", style=discord.ButtonStyle.success)
-    async def exact(self, interaction: Interaction, button: discord.ui.Button):
+    async def exact(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -334,7 +340,7 @@ class ParityChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Четное", emoji="🔢")
-    async def even(self, interaction: Interaction, button: discord.ui.Button):
+    async def even(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -343,7 +349,7 @@ class ParityChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Нечетное", emoji="🔢")
-    async def odd(self, interaction: Interaction, button: discord.ui.Button):
+    async def odd(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -358,7 +364,7 @@ class RangeChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Больше 7", emoji="⬆️")
-    async def high(self, interaction: Interaction, button: discord.ui.Button):
+    async def high(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -367,7 +373,7 @@ class RangeChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Меньше 7", emoji="⬇️")
-    async def low(self, interaction: Interaction, button: discord.ui.Button):
+    async def low(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -385,7 +391,7 @@ class ExactChoiceView(discord.ui.View):
         placeholder="Выберите число...",
         options=[discord.SelectOption(label=str(i), value=str(i)) for i in range(2, 13)]
     )
-    async def select(self, interaction: Interaction, select: discord.ui.Select):
+    async def select(self, interaction: discord.Interaction, select: discord.ui.Select):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -400,7 +406,7 @@ class CoinChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Орел", emoji="🦅")
-    async def heads(self, interaction: Interaction, button: discord.ui.Button):
+    async def heads(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -409,7 +415,7 @@ class CoinChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Решка", emoji="🪙")
-    async def tails(self, interaction: Interaction, button: discord.ui.Button):
+    async def tails(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -424,7 +430,7 @@ class RouletteColorView(discord.ui.View):
         self.color = None
     
     @discord.ui.button(label="Красный", style=discord.ButtonStyle.danger)
-    async def red(self, interaction: Interaction, button: discord.ui.Button):
+    async def red(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -433,7 +439,7 @@ class RouletteColorView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Черный", style=discord.ButtonStyle.secondary)
-    async def black(self, interaction: Interaction, button: discord.ui.Button):
+    async def black(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -448,7 +454,7 @@ class HolChoiceView(discord.ui.View):
         self.choice = None
     
     @discord.ui.button(label="Выше", emoji="⬆️", style=discord.ButtonStyle.success)
-    async def higher(self, interaction: Interaction, button: discord.ui.Button):
+    async def higher(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -457,7 +463,7 @@ class HolChoiceView(discord.ui.View):
         self.stop()
     
     @discord.ui.button(label="Ниже", emoji="⬇️", style=discord.ButtonStyle.danger)
-    async def lower(self, interaction: Interaction, button: discord.ui.Button):
+    async def lower(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Это не ваша игра!", ephemeral=True)
             return
@@ -499,6 +505,11 @@ class CasinoBot(commands.Bot):
         self.tree.add_command(self.admin_balance)
         self.tree.add_command(self.admin_role)
         self.tree.add_command(self.admin_stats)
+        self.tree.add_command(self.казино_каналы_создать)
+        self.tree.add_command(self.казино_каналы_проверить)
+        self.tree.add_command(self.казино_канал_лог)
+        self.tree.add_command(self.казино_канал_админ)
+        self.tree.add_command(self.казино_канал_игра)
         
         # Синхронизация команд
         try:
@@ -506,6 +517,11 @@ class CasinoBot(commands.Bot):
             logger.info(f"✅ Синхронизировано {len(synced)} команд")
         except Exception as e:
             logger.error(f"❌ Ошибка синхронизации: {e}")
+        
+        # Проверка каналов при запуске
+        if AUTO_CREATE_CHANNELS:
+            for guild in self.guilds:
+                await self.create_casino_channels(guild)
         
         logger.info("✅ Бот готов к работе!")
     
@@ -519,365 +535,626 @@ class CasinoBot(commands.Bot):
 ║ Серверов: {len(self.guilds)}                              ║
 ╚══════════════════════════════════════════════╝
         """)
-
-# ===== КОМАНДЫ ИГРОКА =====
-
-@app_commands.command(name="профиль", description="Просмотр профиля и баланса")
-async def profile(self, interaction: discord.Interaction, пользователь: Optional[discord.User] = None):
-    """Просмотреть свой или чужой профиль"""
-    try:
-        target = пользователь or interaction.user
-        user_data = db.get_user(target.id)
+    
+    # ===== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ УПРАВЛЕНИЯ КАНАЛАМИ =====
+    
+    async def check_channels_exist(self, guild: discord.Guild) -> Dict[str, bool]:
+        """Проверить наличие каналов казино"""
+        channels = {
+            'logs': discord.utils.get(guild.text_channels, name=CHANNEL_NAMES['logs']),
+            'admin_calls': discord.utils.get(guild.text_channels, name=CHANNEL_NAMES['admin_calls']),
+            'games': discord.utils.get(guild.text_channels, name=CHANNEL_NAMES['games'])
+        }
         
-        if not user_data:
-            if target.id == interaction.user.id:
-                user_data = db.create_user(target.id, target.name)
-                
-                # Выдать роль игрока
-                if interaction.guild and isinstance(target, discord.Member):
-                    role = interaction.guild.get_role(PLAYER_ROLE_ID)
-                    if role and role not in target.roles:
-                        try:
-                            await target.add_roles(role)
-                        except:
-                            pass
+        result = {name: channel is not None for name, channel in channels.items()}
+        logger.info(f"📋 Проверка каналов {guild}: {result}")
+        return result
+    
+    async def create_casino_channels(self, guild: discord.Guild):
+        """Создать каналы казино"""
+        try:
+            # Проверить существующие каналы
+            existing = await self.check_channels_exist(guild)
+            created = []
+            
+            if not existing['logs']:
+                logs_channel = await guild.create_text_channel(
+                    CHANNEL_NAMES['logs'],
+                    topic=CHANNEL_TOPICS['logs']
+                )
+                created.append(('logs', logs_channel))
+                logger.info(f"✅ Создан канал логов: {logs_channel.id}")
+            
+            if not existing['admin_calls']:
+                admin_channel = await guild.create_text_channel(
+                    CHANNEL_NAMES['admin_calls'],
+                    topic=CHANNEL_TOPICS['admin_calls']
+                )
+                created.append(('admin_calls', admin_channel))
+                logger.info(f"✅ Создан канал админ-вызовов: {admin_channel.id}")
+            
+            if not existing['games']:
+                games_channel = await guild.create_text_channel(
+                    CHANNEL_NAMES['games'],
+                    topic=CHANNEL_TOPICS['games']
+                )
+                created.append(('games', games_channel))
+                logger.info(f"✅ Создан канал игр: {games_channel.id}")
+            
+            return created
+        
+        except Exception as e:
+            logger.error(f"❌ Ошибка создания каналов: {e}")
+            return []
+    
+    async def get_channel_choices(self, guild: discord.Guild) -> List[app_commands.Choice[str]]:
+        """Получить список текстовых каналов для autocomplete"""
+        choices = []
+        for channel in guild.text_channels:
+            # Ограничить список до 25 опций (Discord limit)
+            if len(choices) >= 25:
+                break
+            choices.append(app_commands.Choice(name=f"#{channel.name}", value=str(channel.id)))
+        return choices
+    
+    # ===== КОМАНДЫ ИГРОКА =====
+    
+    @app_commands.command(name="профиль", description="Просмотр профиля и баланса")
+    async def profile(self, interaction: discord.Interaction, пользователь: Optional[discord.User] = None):
+        """Просмотреть свой или чужой профиль"""
+        try:
+            target = пользователь or interaction.user
+            user_data = db.get_user(target.id)
+            
+            if not user_data:
+                if target.id == interaction.user.id:
+                    user_data = db.create_user(target.id, target.name)
+                    
+                    # Выдать роль игрока
+                    if interaction.guild and isinstance(target, discord.Member):
+                        role = interaction.guild.get_role(PLAYER_ROLE_ID)
+                        if role and role not in target.roles:
+                            try:
+                                await target.add_roles(role)
+                            except:
+                                pass
+                    
+                    embed = discord.Embed(
+                        title="🎉 Добро пожаловать!",
+                        description=f"Ваш профиль создан! Начальный баланс: {STARTING_BALANCE} монет",
+                        color=discord.Color.green()
+                    )
+                    await interaction.response.send_message(embed=embed)
+                    
+                    # Лог
+                    await log_to_channel(interaction.client, "Создание профиля", target, 
+                                       f"Новый игрок зарегистрировался с балансом {STARTING_BALANCE} монет")
+                    return
+                else:
+                    await interaction.response.send_message("❌ Пользователь не играл в казино", ephemeral=True)
+                    return
+            
+            # Создание эмбеда профиля
+            embed = discord.Embed(
+                title=f"👤 Профиль {user_data['username']}",
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            embed.add_field(name="💰 Баланс", value=f"{user_data['balance']} монет", inline=True)
+            embed.add_field(name="📊 Уровень", value=f"{user_data['level']}", inline=True)
+            embed.add_field(name="⭐ Опыт", value=f"{user_data['xp']} XP", inline=True)
+            embed.add_field(name="🏆 Рейтинг", value=user_data['rating'], inline=True)
+            embed.add_field(name="🎮 Игр", value=f"{user_data['total_games']}", inline=True)
+            embed.add_field(name="✅ Побед", value=f"{user_data['total_wins']}", inline=True)
+            embed.set_thumbnail(url=target.avatar.url if target.avatar else None)
+            
+            await interaction.response.send_message(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Ошибка профиля: {e}")
+            await interaction.response.send_message("❌ Ошибка при получении профиля", ephemeral=True)
+    
+    @app_commands.command(name="играть", description="Начать игру в казино")
+    @app_commands.describe(
+        игра="Выберите игру",
+        ставка="Сумма ставки (от 10 до 1000)"
+    )
+    @app_commands.choices(игра=[
+        app_commands.Choice(name="🎰 Слоты", value="слоты"),
+        app_commands.Choice(name="🎲 Кости", value="кости"),
+        app_commands.Choice(name="🪙 Монетка", value="монетка"),
+        app_commands.Choice(name="🃏 Блэкджек", value="блэкджек"),
+        app_commands.Choice(name="♻️ Рулетка", value="рулетка"),
+        app_commands.Choice(name="⬆️⬇️ Выше/Ниже", value="выше_или_ниже")
+    ])
+    async def play(self, interaction: discord.Interaction, игра: str, ставка: int):
+        """Начать игру"""
+        try:
+            # Проверка ставки
+            if ставка < MIN_BET or ставка > MAX_BET:
+                await interaction.response.send_message(
+                    f"❌ Ставка должна быть от {MIN_BET} до {MAX_BET} монет!", 
+                    ephemeral=True
+                )
+                return
+            
+            await interaction.response.defer(thinking=True)
+            
+            # Получить/создать пользователя
+            user_data = db.get_user(interaction.user.id) or db.create_user(interaction.user.id, interaction.user.name)
+            
+            # Проверка баланса
+            if user_data['balance'] < ставка:
+                await interaction.followup.send(
+                    f"❌ Недостаточно монет! Ваш баланс: {user_data['balance']}", 
+                    ephemeral=True
+                )
+                return
+            
+            # Лог начала игры
+            await log_to_channel(interaction.client, "Игра начата", interaction.user,
+                              f"Игра: {игра}, Ставка: {ставка} монет")
+            
+            # Выполнение игры
+            if игра == "слоты":
+                await _play_slots(interaction, ставка)
+            elif игра == "кости":
+                await _play_dice(interaction, ставка)
+            elif игра == "монетка":
+                await _play_coin(interaction, ставка)
+            elif игра == "блэкджек":
+                await _play_blackjack(interaction, ставка)
+            elif игра == "рулетка":
+                await _play_roulette(interaction, ставка)
+            elif игра == "выше_или_ниже":
+                await _play_hol(interaction, ставка)
+            
+        except Exception as e:
+            logger.error(f"Ошибка игры {игра}: {e}")
+            await interaction.followup.send("❌ Ошибка при запуске игры", ephemeral=True)
+    
+    @app_commands.command(name="дневной_бонус", description="Получить ежедневный бонус (50-200 монет)")
+    async def daily_bonus(self, interaction: discord.Interaction):
+        """Получить ежедневный бонус"""
+        try:
+            user_data = db.get_user(interaction.user.id) or db.create_user(interaction.user.id, interaction.user.name)
+            
+            if not db.can_claim_bonus(interaction.user.id):
+                await interaction.response.send_message("⏰ Бонус доступен раз в 24 часа! Попробуйте позже", ephemeral=True)
+                return
+            
+            amount = db.claim_bonus(interaction.user.id)
+            if amount:
+                user_data = db.get_user(interaction.user.id)
                 
                 embed = discord.Embed(
-                    title="🎉 Добро пожаловать!",
-                    description=f"Ваш профиль создан! Начальный баланс: {STARTING_BALANCE} монет",
+                    title="🎁 Дневной бонус!",
+                    description=f"Вы получили {amount} монет!",
                     color=discord.Color.green()
                 )
+                embed.add_field(name="💰 Новый баланс", value=f"{user_data['balance']} монет")
+                
                 await interaction.response.send_message(embed=embed)
                 
                 # Лог
-                await log_to_channel(interaction.client, "Создание профиля", target, 
-                                   f"Новый игрок зарегистрировался с балансом {STARTING_BALANCE} монет")
-                return
+                await log_to_channel(interaction.client, "Бонус получен", interaction.user,
+                                   f"Получено {amount} монет. Новый баланс: {user_data['balance']}")
             else:
-                await interaction.response.send_message("❌ Пользователь не играл в казино", ephemeral=True)
-                return
+                await interaction.response.send_message("❌ Не удалось получить бонус", ephemeral=True)
         
-        # Создание эмбеда профиля
-        embed = discord.Embed(
-            title=f"👤 Профиль {user_data['username']}",
-            color=discord.Color.blue(),
-            timestamp=discord.utils.utcnow()
-        )
-        embed.add_field(name="💰 Баланс", value=f"{user_data['balance']} монет", inline=True)
-        embed.add_field(name="📊 Уровень", value=f"{user_data['level']}", inline=True)
-        embed.add_field(name="⭐ Опыт", value=f"{user_data['xp']} XP", inline=True)
-        embed.add_field(name="🏆 Рейтинг", value=user_data['rating'], inline=True)
-        embed.add_field(name="🎮 Игр", value=f"{user_data['total_games']}", inline=True)
-        embed.add_field(name="✅ Побед", value=f"{user_data['total_wins']}", inline=True)
-        embed.set_thumbnail(url=target.avatar.url if target.avatar else None)
-        
-        await interaction.response.send_message(embed=embed)
-        
-    except Exception as e:
-        logger.error(f"Ошибка профиля: {e}")
-        await interaction.response.send_message("❌ Ошибка при получении профиля", ephemeral=True)
-
-@app_commands.command(name="играть", description="Начать игру в казино")
-@app_commands.describe(
-    игра="Выберите игру",
-    ставка="Сумма ставки (от 10 до 1000)"
-)
-@app_commands.choices(игра=[
-    app_commands.Choice(name="🎰 Слоты", value="слоты"),
-    app_commands.Choice(name="🎲 Кости", value="кости"),
-    app_commands.Choice(name="🪙 Монетка", value="монетка"),
-    app_commands.Choice(name="🃏 Блэкджек", value="блэкджек"),
-    app_commands.Choice(name="♻️ Рулетка", value="рулетка"),
-    app_commands.Choice(name="⬆️⬇️ Выше/Ниже", value="выше_или_ниже")
-])
-async def play(self, interaction: discord.Interaction, игра: str, ставка: int):
-    """Начать игру"""
-    try:
-        # Проверка ставки
-        if ставка < MIN_BET or ставка > MAX_BET:
-            await interaction.response.send_message(
-                f"❌ Ставка должна быть от {MIN_BET} до {MAX_BET} монет!", 
-                ephemeral=True
-            )
-            return
-        
-        await interaction.response.defer(thinking=True)
-        
-        # Получить/создать пользователя
-        user_data = db.get_user(interaction.user.id) or db.create_user(interaction.user.id, interaction.user.name)
-        
-        # Проверка баланса
-        if user_data['balance'] < ставка:
-            await interaction.followup.send(
-                f"❌ Недостаточно монет! Ваш баланс: {user_data['balance']}", 
-                ephemeral=True
-            )
-            return
-        
-        # Лог начала игры
-        await log_to_channel(interaction.client, "Игра начата", interaction.user,
-                          f"Игра: {игра}, Ставка: {ставка} монет")
-        
-        # Выполнение игры
-        if игра == "слоты":
-            await _play_slots(interaction, ставка)
-        elif игра == "кости":
-            await _play_dice(interaction, ставка)
-        elif игра == "монетка":
-            await _play_coin(interaction, ставка)
-        elif игра == "блэкджек":
-            await _play_blackjack(interaction, ставка)
-        elif игра == "рулетка":
-            await _play_roulette(interaction, ставка)
-        elif игра == "выше_или_ниже":
-            await _play_hol(interaction, ставка)
-        
-    except Exception as e:
-        logger.error(f"Ошибка игры {игра}: {e}")
-        await interaction.followup.send("❌ Ошибка при запуске игры", ephemeral=True)
-
-@app_commands.command(name="дневной_бонус", description="Получить ежедневный бонус (50-200 монет)")
-async def daily_bonus(self, interaction: discord.Interaction):
-    """Получить ежедневный бонус"""
-    try:
-        user_data = db.get_user(interaction.user.id) or db.create_user(interaction.user.id, interaction.user.name)
-        
-        if not db.can_claim_bonus(interaction.user.id):
-            await interaction.response.send_message("⏰ Бонус доступен раз в 24 часа! Попробуйте позже", ephemeral=True)
-            return
-        
-        amount = db.claim_bonus(interaction.user.id)
-        if amount:
-            user_data = db.get_user(interaction.user.id)
+        except Exception as e:
+            logger.error(f"Ошибка бонуса: {e}")
+            await interaction.response.send_message("❌ Ошибка при получении бонуса", ephemeral=True)
+    
+    @app_commands.command(name="лидерборд", description="Таблица лидеров по игрокам")
+    @app_commands.describe(игра="Фильтр по игре (необязательно)")
+    @app_commands.choices(игра=[
+        app_commands.Choice(name="Все игры", value="all"),
+        app_commands.Choice(name="🎰 Слоты", value="слоты"),
+        app_commands.Choice(name="🎲 Кости", value="кости"),
+        app_commands.Choice(name="🪙 Монетка", value="монетка"),
+    ])
+    async def leaderboard(self, interaction: discord.Interaction, игра: Optional[str] = None):
+        """Показать таблицу лидеров"""
+        try:
+            players = db.get_leaderboard(game_type=игра, limit=10)
             
             embed = discord.Embed(
-                title="🎁 Дневной бонус!",
-                description=f"Вы получили {amount} монет!",
+                title="🏆 Таблица Лидеров",
+                description=f"Топ-10 игроков{' по ' + игра if игра != 'all' else ''}",
+                color=discord.Color.gold()
+            )
+            
+            for i, player in enumerate(players, 1):
+                medal = {1: '🥇', 2: '🥈', 3: '🥉'}.get(i, f"{i}.")
+                embed.add_field(
+                    name=f"{medal} {player['username']}",
+                    value=f"Баланс: {player['balance']} | Игр: {player['total_games']}",
+                    inline=False
+                )
+            
+            await interaction.response.send_message(embed=embed)
+        except Exception as e:
+            logger.error(f"Ошибка лидерборда: {e}")
+            await interaction.response.send_message("❌ Ошибка при получении лидерборда", ephemeral=True)
+    
+    @app_commands.command(name="статистика", description="Ваша статистика по играм")
+    async def stats(self, interaction: discord.Interaction):
+        """Показать подробную статистику"""
+        try:
+            user_data = db.get_user(interaction.user.id)
+            if not user_data:
+                await interaction.response.send_message("❌ Вы еще не играли в казино", ephemeral=True)
+                return
+            
+            embed = discord.Embed(
+                title=f"📊 Статистика {user_data['username']}",
+                color=discord.Color.purple()
+            )
+            
+            win_rate = (user_data['total_wins'] / user_data['total_games'] * 100) if user_data['total_games'] > 0 else 0
+            
+            embed.add_field(
+                name="📈 Общая",
+                value=f"Игр: {user_data['total_games']}\nПобед: {user_data['total_wins']}\nПроцент: {win_rate:.1f}%",
+                inline=True
+            )
+            embed.add_field(
+                name="💰 Экономика", 
+                value=f"Баланс: {user_data['balance']}\nПрибыль: {user_data['net_profit']}",
+                inline=True
+            )
+            
+            await interaction.response.send_message(embed=embed)
+        except Exception as e:
+            logger.error(f"Ошибка статистики: {e}")
+            await interaction.response.send_message("❌ Ошибка при получении статистики", ephemeral=True)
+    
+    @app_commands.command(name="помощь", description="Вызвать администрацию и модераторов")
+    async def help(self, interaction: discord.Interaction):
+        """Вызвать администрацию"""
+        try:
+            if not ADMIN_CALL_CHANNEL_ID:
+                await interaction.response.send_message("❌ Канал помощи не настроен", ephemeral=True)
+                return
+            
+            channel = self.get_channel(ADMIN_CALL_CHANNEL_ID)
+            if not channel:
+                await interaction.response.send_message("❌ Канал не найден", ephemeral=True)
+                return
+            
+            # Создать эмбед
+            embed = discord.Embed(
+                title="🆘 ВЫЗОВ АДМИНИСТРАЦИИ",
+                description=f"{interaction.user.mention} просит помощь!",
+                color=discord.Color.red(),
+                timestamp=discord.utils.utcnow()
+            )
+            
+            # Упомянуть роли
+            mentions = []
+            if ADMIN_ROLE_ID:
+                role = interaction.guild.get_role(ADMIN_ROLE_ID)
+                if role:
+                    mentions.append(role.mention)
+            if MODERATOR_ROLE_ID:
+                role = interaction.guild.get_role(MODERATOR_ROLE_ID)
+                if role:
+                    mentions.append(role.mention)
+            
+            mention_text = " ".join(mentions) if mentions else "@администрация"
+            await channel.send(f"{mention_text}", embed=embed)
+            
+            # Подтверждение
+            await interaction.response.send_message("✅ Администрация вызвана! Проверьте канал помощи.")
+            
+            # Лог
+            await log_to_channel(interaction.client, "Вызов администрации", interaction.user,
+                              f"Вызвана помощь в канале {channel.mention}")
+        
+        except Exception as e:
+            logger.error(f"Ошибка вызова помощи: {e}")
+            await interaction.response.send_message("❌ Ошибка при вызове администрации", ephemeral=True)
+    
+    # ===== АДМИН КОМАНДЫ =====
+    
+    @app_commands.command(name="админ_баланс", description="Установить баланс пользователю")
+    @app_commands.describe(пользователь="@упомяните пользователя", сумма="Новый баланс")
+    async def admin_balance(self, interaction: discord.Interaction, пользователь: discord.User, сумма: int):
+        """Админ: установить баланс"""
+        try:
+            # Проверка прав
+            if not any(role.id in [ADMIN_ROLE_ID, MODERATOR_ROLE_ID] for role in interaction.user.roles):
+                await interaction.response.send_message("❌ У вас нет прав администратора!", ephemeral=True)
+                return
+            
+            if сумма < 0:
+                await interaction.response.send_message("❌ Баланс не может быть отрицательным!", ephemeral=True)
+                return
+            
+            user_data = db.get_user(пользователь.id) or db.create_user(пользователь.id, пользователь.name)
+            old_balance = user_data['balance']
+            db.update_balance(пользователь.id, сумма)
+            
+            embed = discord.Embed(
+                title="✅ Баланс установлен",
+                description=f"Пользователь {пользователь.mention}",
                 color=discord.Color.green()
             )
-            embed.add_field(name="💰 Новый баланс", value=f"{user_data['balance']} монет")
+            embed.add_field(name="Было", value=f"{old_balance} монет")
+            embed.add_field(name="Стало", value=f"{сумма} монет")
             
             await interaction.response.send_message(embed=embed)
             
             # Лог
-            await log_to_channel(interaction.client, "Бонус получен", interaction.user,
-                               f"Получено {amount} монет. Новый баланс: {user_data['balance']}")
-        else:
-            await interaction.response.send_message("❌ Не удалось получить бонус", ephemeral=True)
+            await log_to_channel(interaction.client, "Изменение баланса", interaction.user,
+                              f"{пользователь.mention}: {old_balance} → {сумма} монет")
+        
+        except Exception as e:
+            logger.error(f"Ошибка установки баланса: {e}")
+            await interaction.response.send_message("❌ Ошибка", ephemeral=True)
     
-    except Exception as e:
-        logger.error(f"Ошибка бонуса: {e}")
-        await interaction.response.send_message("❌ Ошибка при получении бонуса", ephemeral=True)
-
-@app_commands.command(name="лидерборд", description="Таблица лидеров по игрокам")
-@app_commands.describe(игра="Фильтр по игре (необязательно)")
-@app_commands.choices(игра=[
-    app_commands.Choice(name="Все игры", value="all"),
-    app_commands.Choice(name="🎰 Слоты", value="слоты"),
-    app_commands.Choice(name="🎲 Кости", value="кости"),
-    app_commands.Choice(name="🪙 Монетка", value="монетка"),
-])
-async def leaderboard(self, interaction: discord.Interaction, игра: Optional[str] = None):
-    """Показать таблицу лидеров"""
-    try:
-        players = db.get_leaderboard(game_type=игра, limit=10)
-        
-        embed = discord.Embed(
-            title="🏆 Таблица Лидеров",
-            description=f"Топ-10 игроков{' по ' + игра if игра != 'all' else ''}",
-            color=discord.Color.gold()
-        )
-        
-        for i, player in enumerate(players, 1):
-            medal = {1: '🥇', 2: '🥈', 3: '🥉'}.get(i, f"{i}.")
-            embed.add_field(
-                name=f"{medal} {player['username']}",
-                value=f"Баланс: {player['balance']} | Игр: {player['total_games']}",
-                inline=False
+    @app_commands.command(name="админ_роль", description="Выдать роль пользователю")
+    @app_commands.describe(пользователь="@упомяните пользователя", роль="Название роли")
+    async def admin_role(self, interaction: discord.Interaction, пользователь: discord.Member, роль: str):
+        """Админ: выдать роль"""
+        try:
+            # Проверка прав
+            if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
+                await interaction.response.send_message("❌ Только администратор может выдавать роли!", ephemeral=True)
+                return
+            
+            # Найти роль
+            role_obj = discord.utils.get(interaction.guild.roles, name=роль)
+            if not role_obj:
+                await interaction.response.send_message("❌ Роль не найдена!", ephemeral=True)
+                return
+            
+            await пользователь.add_roles(role_obj)
+            
+            embed = discord.Embed(
+                title="✅ Роль выдана",
+                description=f"Пользователю {пользователь.mention} выдана роль {роль}",
+                color=discord.Color.green()
             )
+            
+            await interaction.response.send_message(embed=embed)
+            
+            # Лог
+            await log_to_channel(interaction.client, "Выдача роли", interaction.user,
+                              f"{пользователь.mention} получил роль {роль}")
         
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        logger.error(f"Ошибка лидерборда: {e}")
-        await interaction.response.send_message("❌ Ошибка при получении лидерборда", ephemeral=True)
-
-@app_commands.command(name="статистика", description="Ваша статистика по играм")
-async def stats(self, interaction: discord.Interaction):
-    """Показать подробную статистику"""
-    try:
-        user_data = db.get_user(interaction.user.id)
-        if not user_data:
-            await interaction.response.send_message("❌ Вы еще не играли в казино", ephemeral=True)
-            return
-        
-        embed = discord.Embed(
-            title=f"📊 Статистика {user_data['username']}",
-            color=discord.Color.purple()
-        )
-        
-        win_rate = (user_data['total_wins'] / user_data['total_games'] * 100) if user_data['total_games'] > 0 else 0
-        
-        embed.add_field(
-            name="📈 Общая",
-            value=f"Игр: {user_data['total_games']}\nПобед: {user_data['total_wins']}\nПроцент: {win_rate:.1f}%",
-            inline=True
-        )
-        embed.add_field(
-            name="💰 Экономика", 
-            value=f"Баланс: {user_data['balance']}\nПрибыль: {user_data['net_profit']}",
-            inline=True
-        )
-        
-        await interaction.response.send_message(embed=embed)
-    except Exception as e:
-        logger.error(f"Ошибка статистики: {e}")
-        await interaction.response.send_message("❌ Ошибка при получении статистики", ephemeral=True)
-
-@app_commands.command(name="помощь", description="Вызвать администрацию и модераторов")
-async def help(self, interaction: discord.Interaction):
-    """Вызвать администрацию"""
-    try:
-        if not ADMIN_CALL_CHANNEL_ID:
-            await interaction.response.send_message("❌ Канал помощи не настроен", ephemeral=True)
-            return
-        
-        channel = interaction.client.get_channel(ADMIN_CALL_CHANNEL_ID)
-        if not channel:
-            await interaction.response.send_message("❌ Канал не найден", ephemeral=True)
-            return
-        
-        # Создать эмбед
-        embed = discord.Embed(
-            title="🆘 ВЫЗОВ АДМИНИСТРАЦИИ",
-            description=f"{interaction.user.mention} просит помощь!",
-            color=discord.Color.red(),
-            timestamp=discord.utils.utcnow()
-        )
-        
-        # Упомянуть роли
-        mentions = []
-        if ADMIN_ROLE_ID:
-            role = interaction.guild.get_role(ADMIN_ROLE_ID)
-            if role:
-                mentions.append(role.mention)
-        if MODERATOR_ROLE_ID:
-            role = interaction.guild.get_role(MODERATOR_ROLE_ID)
-            if role:
-                mentions.append(role.mention)
-        
-        mention_text = " ".join(mentions) if mentions else "@администрация"
-        await channel.send(f"{mention_text}", embed=embed)
-        
-        # Подтверждение
-        await interaction.response.send_message("✅ Администрация вызвана! Проверьте канал помощи.")
-        
-        # Лог
-        await log_to_channel(interaction.client, "Вызов администрации", interaction.user,
-                          f"Вызвана помощь в канале {channel.mention}")
+        except Exception as e:
+            logger.error(f"Ошибка выдачи роли: {e}")
+            await interaction.response.send_message("❌ Ошибка", ephemeral=True)
     
-    except Exception as e:
-        logger.error(f"Ошибка вызова помощи: {e}")
-        await interaction.response.send_message("❌ Ошибка при вызове администрации", ephemeral=True)
-
-# ===== АДМИН КОМАНДЫ =====
-
-@app_commands.command(name="админ_баланс", description="Установить баланс пользователю")
-@app_commands.describe(пользователь="@упомяните пользователя", сумма="Новый баланс")
-async def admin_balance(self, interaction: discord.Interaction, пользователь: discord.User, сумма: int):
-    """Админ: установить баланс"""
-    try:
-        # Проверка прав
-        if not any(role.id in [ADMIN_ROLE_ID, MODERATOR_ROLE_ID] for role in interaction.user.roles):
-            await interaction.response.send_message("❌ У вас нет прав администратора!", ephemeral=True)
-            return
+    @app_commands.command(name="админ_статистика", description="Статистика казино")
+    async def admin_stats(self, interaction: discord.Interaction):
+        """Админ: статистика казино"""
+        try:
+            # Проверка прав
+            if not any(role.id in [ADMIN_ROLE_ID, MODERATOR_ROLE_ID] for role in interaction.user.roles):
+                await interaction.response.send_message("❌ У вас нет прав!", ephemeral=True)
+                return
+            
+            stats = db.get_casino_stats()
+            
+            embed = discord.Embed(
+                title="📊 Статистика Казино",
+                color=discord.Color.blue()
+            )
+            embed.add_field(name="👥 Игроков", value=stats['total_players'], inline=True)
+            embed.add_field(name="🎮 Игр", value=stats['total_games'], inline=True)
+            embed.add_field(name="🏆 Побед", value=stats['total_wins'], inline=True)
+            embed.add_field(name="💰 Прибыль", value=f"{stats['total_profit']} монет", inline=True)
+            
+            await interaction.response.send_message(embed=embed)
         
-        if сумма < 0:
-            await interaction.response.send_message("❌ Баланс не может быть отрицательным!", ephemeral=True)
-            return
-        
-        user_data = db.get_user(пользователь.id) or db.create_user(пользователь.id, пользователь.name)
-        old_balance = user_data['balance']
-        db.update_balance(пользователь.id, сумма)
-        
-        embed = discord.Embed(
-            title="✅ Баланс установлен",
-            description=f"Пользователь {пользователь.mention}",
-            color=discord.Color.green()
-        )
-        embed.add_field(name="Было", value=f"{old_balance} монет")
-        embed.add_field(name="Стало", value=f"{сумма} монет")
-        
-        await interaction.response.send_message(embed=embed)
-        
-        # Лог
-        await log_to_channel(interaction.client, "Изменение баланса", interaction.user,
-                          f"{пользователь.mention}: {old_balance} → {сумма} монет")
+        except Exception as e:
+            logger.error(f"Ошибка статистики: {e}")
+            await interaction.response.send_message("❌ Ошибка", ephemeral=True)
     
-    except Exception as e:
-        logger.error(f"Ошибка установки баланса: {e}")
-        await interaction.response.send_message("❌ Ошибка", ephemeral=True)
-
-@app_commands.command(name="админ_роль", description="Выдать роль пользователю")
-@app_commands.describe(пользователь="@упомяните пользователя", роль="Название роли")
-async def admin_role(self, interaction: discord.Interaction, пользователь: discord.Member, роль: str):
-    """Админ: выдать роль"""
-    try:
-        # Проверка прав
-        if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
-            await interaction.response.send_message("❌ Только администратор может выдавать роли!", ephemeral=True)
-            return
-        
-        # Найти роль
-        role_obj = discord.utils.get(interaction.guild.roles, name=роль)
-        if not role_obj:
-            await interaction.response.send_message("❌ Роль не найдена!", ephemeral=True)
-            return
-        
-        await пользователь.add_roles(role_obj)
-        
-        embed = discord.Embed(
-            title="✅ Роль выдана",
-            description=f"Пользователю {пользователь.mention} выдана роль {роль}",
-            color=discord.Color.green()
-        )
-        
-        await interaction.response.send_message(embed=embed)
-        
-        # Лог
-        await log_to_channel(interaction.client, "Выдача роли", interaction.user,
-                          f"{пользователь.mention} получил роль {роль}")
+    # ===== КОМАНДЫ УПРАВЛЕНИЯ КАНАЛАМИ =====
     
-    except Exception as e:
-        logger.error(f"Ошибка выдачи роли: {e}")
-        await interaction.response.send_message("❌ Ошибка", ephemeral=True)
-
-@app_commands.command(name="админ_статистика", description="Статистика казино")
-async def admin_stats(self, interaction: discord.Interaction):
-    """Админ: статистика казино"""
-    try:
-        # Проверка прав
-        if not any(role.id in [ADMIN_ROLE_ID, MODERATOR_ROLE_ID] for role in interaction.user.roles):
-            await interaction.response.send_message("❌ У вас нет прав!", ephemeral=True)
-            return
+    @app_commands.command(name="казино_каналы_создать", description="Автоматически создать каналы казино")
+    async def казино_каналы_создать(self, interaction: discord.Interaction):
+        """Создать все необходимые каналы для казино"""
+        try:
+            # Проверка прав администратора
+            if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
+                await interaction.response.send_message("❌ Только администратор может создавать каналы казино!", ephemeral=True)
+                return
+            
+            await interaction.response.defer(thinking=True)
+            
+            # Проверить существующие каналы
+            existing = await self.check_channels_exist(interaction.guild)
+            
+            to_create = []
+            if not existing['logs']:
+                to_create.append('logs')
+            if not existing['admin_calls']:
+                to_create.append('admin_calls')
+            if not existing['games']:
+                to_create.append('games')
+            
+            if not to_create:
+                await interaction.followup.send("✅ Все каналы уже существуют!", ephemeral=True)
+                return
+            
+            # Создание каналов
+            created = await self.create_casino_channels(interaction.guild)
+            
+            if created:
+                embed = discord.Embed(
+                    title="✅ КАНАЛЫ КАЗИНО СОЗДАНЫ",
+                    description="Добавьте следующие ID в config.py:",
+                    color=discord.Color.green()
+                )
+                
+                for channel_type, channel in created:
+                    embed.add_field(
+                        name=f"💬 #{CHANNEL_NAMES[channel_type]}",
+                        value=f"ID: {channel.id}",
+                        inline=False
+                    )
+                
+                embed.add_field(
+                    name="⚙️ Обновите config.py",
+                    value=f"""```python
+LOGS_CHANNEL_ID = {next((ch.id for type_, ch in created if type_ == 'logs'), 0)}
+ADMIN_CALL_CHANNEL_ID = {next((ch.id for type_, ch in created if type_ == 'admin_calls'), 0)}
+CASINO_CHANNEL_ID = {next((ch.id for type_, ch in created if type_ == 'games'), 0)}
+```""",
+                    inline=False
+                )
+                
+                await interaction.followup.send(embed=embed)
+            else:
+                await interaction.followup.send("❌ Что-то пошло не так при создании каналов", ephemeral=True)
         
-        stats = db.get_casino_stats()
-        
-        embed = discord.Embed(
-            title="📊 Статистика Казино",
-            color=discord.Color.blue()
-        )
-        embed.add_field(name="👥 Игроков", value=stats['total_players'], inline=True)
-        embed.add_field(name="🎮 Игр", value=stats['total_games'], inline=True)
-        embed.add_field(name="🏆 Побед", value=stats['total_wins'], inline=True)
-        embed.add_field(name="💰 Прибыль", value=f"{stats['total_profit']} монет", inline=True)
-        
-        await interaction.response.send_message(embed=embed)
+        except Exception as e:
+            logger.error(f"Ошибка создания каналов: {e}")
+            await interaction.response.send_message("❌ Ошибка при создании каналов", ephemeral=True)
     
-    except Exception as e:
-        logger.error(f"Ошибка статистики: {e}")
-        await interaction.response.send_message("❌ Ошибка", ephemeral=True)
+    @app_commands.command(name="казино_каналы_проверить", description="Проверить наличие каналов казино")
+    async def казино_каналы_проверить(self, interaction: discord.Interaction):
+        """Проверить статус каналов казино"""
+        try:
+            existing = await self.check_channels_exist(interaction.guild)
+            
+            embed = discord.Embed(
+                title="📊 СТАТУС КАНАЛОВ КАЗИНО",
+                description="Список каналов казино:",
+                color=discord.Color.blue()
+            )
+            
+            status_emoji = {True: "✅", False: "❌"}
+            
+            for channel_type, exists in existing.items():
+                channel_name = CHANNEL_NAMES[channel_type]
+                if exists:
+                    channel = discord.utils.get(interaction.guild.text_channels, name=channel_name)
+                    embed.add_field(
+                        name=f"{status_emoji[True]} #{channel_name}",
+                        value=f"ID: {channel.id}",
+                        inline=False
+                    )
+                else:
+                    embed.add_field(
+                        name=f"{status_emoji[False]} #{channel_name}",
+                        value="не найден",
+                        inline=False
+                    )
+            
+            # Добавить рекомендацию
+            if not all(existing.values()):
+                embed.add_field(
+                    name="⚠️ Рекомендация",
+                    value="Используйте `/казино_каналы_создать` для создания отсутствующих каналов",
+                    inline=False
+                )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+        except Exception as e:
+            logger.error(f"Ошибка проверки каналов: {e}")
+            await interaction.response.send_message("❌ Ошибка при проверке каналов", ephemeral=True)
+    
+    @app_commands.command(name="казино_канал_лог", description="Установить канал для логирования")
+    @app_commands.describe(канал="Выберите текстовый канал")
+    async def казино_канал_лог(self, interaction: discord.Interaction, канал: discord.TextChannel):
+        """Установить канал для логирования действий казино"""
+        try:
+            # Проверка прав администратора
+            if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
+                await interaction.response.send_message("❌ Только администратор может изменять каналы!", ephemeral=True)
+                return
+            
+            # Проверка прав бота
+            if not канал.permissions_for(interaction.guild.me).send_messages:
+                await interaction.response.send_message("❌ У бота нет прав на отправку сообщений в этот канал!", ephemeral=True)
+                return
+            
+            global LOGS_CHANNEL_ID
+            LOGS_CHANNEL_ID = канал.id
+            
+            embed = discord.Embed(
+                title="✅ КАНАЛ ЛОГОВ УСТАНОВЛЕН",
+                description=f"Канал {канал.mention} теперь используется для логирования",
+                color=discord.Color.green()
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            logger.info(f"✅ Канал логов изменен: {канал.name} (ID: {канал.id})")
+        
+        except Exception as e:
+            logger.error(f"Ошибка установки канала логов: {e}")
+            await interaction.response.send_message("❌ Ошибка при установке канала", ephemeral=True)
+    
+    @app_commands.command(name="казино_канал_админ", description="Установить канал для вызовов админ")
+    @app_commands.describe(канал="Выберите текстовый канал")
+    async def казино_канал_админ(self, interaction: discord.Interaction, канал: discord.TextChannel):
+        """Установить канал для вызовов администрации"""
+        try:
+            # Проверка прав администратора
+            if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
+                await interaction.response.send_message("❌ Только администратор может изменять каналы!", ephemeral=True)
+                return
+            
+            # Проверка прав бота
+            if not канал.permissions_for(interaction.guild.me).send_messages:
+                await interaction.response.send_message("❌ У бота нет прав на отправку сообщений в этот канал!", ephemeral=True)
+                return
+            
+            global ADMIN_CALL_CHANNEL_ID
+            ADMIN_CALL_CHANNEL_ID = канал.id
+            
+            embed = discord.Embed(
+                title="✅ КАНАЛ ВЫЗОВОВ АДМИН УСТАНОВЛЕН",
+                description=f"Канал {канал.mention} теперь используется для вызовов администрации",
+                color=discord.Color.green()
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            logger.info(f"✅ Канал вызовов админ изменен: {канал.name} (ID: {канал.id})")
+        
+        except Exception as e:
+            logger.error(f"Ошибка установки канала админ: {e}")
+            await interaction.response.send_message("❌ Ошибка при установке канала", ephemeral=True)
+    
+    @app_commands.command(name="казино_канал_игра", description="Установить канал для игр")
+    @app_commands.describe(канал="Выберите текстовый канал")
+    async def казино_канал_игра(self, interaction: discord.Interaction, канал: discord.TextChannel):
+        """Установить основной канал для игр в казино"""
+        try:
+            # Проверка прав администратора
+            if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
+                await interaction.response.send_message("❌ Только администратор может изменять каналы!", ephemeral=True)
+                return
+            
+            # Проверка прав бота
+            if not канал.permissions_for(interaction.guild.me).send_messages:
+                await interaction.response.send_message("❌ У бота нет прав на отправку сообщений в этот канал!", ephemeral=True)
+                return
+            
+            global CASINO_CHANNEL_ID
+            CASINO_CHANNEL_ID = канал.id
+            
+            embed = discord.Embed(
+                title="✅ КАНАЛ ИГР УСТАНОВЛЕН",
+                description=f"Канал {канал.mention} теперь используется для игр в казино",
+                color=discord.Color.green()
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            logger.info(f"✅ Канал игр изменен: {канал.name} (ID: {канал.id})")
+        
+        except Exception as e:
+            logger.error(f"Ошибка установки канала игр: {e}")
+            await interaction.response.send_message("❌ Ошибка при установке канала", ephemeral=True)
 
-# ===== ФУНКЦИИ ИГР =====
+# ===== ФУНКЦИИ ИГР (НЕ КОМАНДЫ) =====
 
 async def _play_slots(interaction: Interaction, bet: int):
     """Игра в слоты"""
