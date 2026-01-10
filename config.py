@@ -24,6 +24,42 @@ PLAYER_ROLE_ID = 0  # ID роли Игрок
 ADMIN_ROLE_ID = 0  # ID роли Администратор
 MODERATOR_ROLE_ID = 0  # ID роли Модератор
 
+# ========== НАСТРОЙКИ РОЛЕЙ КАЗИНО ==========
+AUTO_CREATE_ROLES = True  # Автоматически создавать роли при запуске
+
+ROLE_NAMES = {
+    'PLAYER': 'Casino Player',
+    'ADMIN': 'Casino Admin',
+    'MODERATOR': 'Casino Moderator'
+}
+
+ROLE_COLORS = {
+    'PLAYER': 0x3498db,  # Синий
+    'ADMIN': 0xe74c3c,   # Красный
+    'MODERATOR': 0xf39c12  # Оранжевый
+}
+
+ROLE_SETTINGS = {
+    'PLAYER': {
+        'name': ROLE_NAMES['PLAYER'],
+        'color': ROLE_COLORS['PLAYER'],
+        'hoist': False,
+        'description': 'Роль игрока казино'
+    },
+    'ADMIN': {
+        'name': ROLE_NAMES['ADMIN'],
+        'color': ROLE_COLORS['ADMIN'],
+        'hoist': True,
+        'description': 'Роль администратора казино'
+    },
+    'MODERATOR': {
+        'name': ROLE_NAMES['MODERATOR'],
+        'color': ROLE_COLORS['MODERATOR'],
+        'hoist': True,
+        'description': 'Роль модератора казино'
+    }
+}
+
 # ========== ЭКОНОМИКА КАЗИНО ==========
 STARTING_BALANCE = 500  # Стартовый баланс новых игроков
 MIN_BET = 10  # Минимальная ставка

@@ -39,6 +39,9 @@ from config import (
     ROULETTE_NUMBERS, ROULETTE_COLORS, GAMES, COLORS, MESSAGES
 )
 
+# ===== ИМПОРТ БАЗЫ ДАННЫХ =====
+from database import db
+
 # ===== НАСТРОЙКА ЛОГИРОВАНИЯ =====
 logging.basicConfig(
     level=logging.INFO,
