@@ -19,6 +19,21 @@ LOGS_CHANNEL_ID = 0  # ID канала для логирования дейст�
 ADMIN_CALL_CHANNEL_ID = 0  # ID канала для вызовов администрации
 CASINO_CHANNEL_ID = 0  # ID канала казино (необязательно)
 
+# ========== УПРАВЛЕНИЕ КАНАЛАМИ ==========
+AUTO_CREATE_CHANNELS = False  # Автоматически создать каналы при запуске
+
+CHANNEL_NAMES = {
+    'logs': 'casino-logs',
+    'admin_calls': 'casino-admin-calls',
+    'games': 'casino-games'
+}
+
+CHANNEL_TOPICS = {
+    'logs': 'Логирование всех действий казино 🎰',
+    'admin_calls': 'Вызовы администрации и модераторов 🆘',
+    'games': 'Основной канал для игр в казино 🎮'
+}
+
 # ========== ID РОЛЕЙ ==========
 PLAYER_ROLE_ID = 0  # ID роли Игрок
 ADMIN_ROLE_ID = 0  # ID роли Администратор
