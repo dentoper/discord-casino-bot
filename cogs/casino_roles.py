@@ -200,9 +200,9 @@ class CasinoRoles(commands.Cog):
                 'success': False,
                 'message': '❌ У бота нет прав на управление ролями!'
             }
-        
+
         # Получаем всех пользователей из БД
-        db_users = await db.get_all_users()
+        db_users = db.get_all_users()
         
         player_role = guild.get_role(config.PLAYER_ROLE_ID)
         admin_role = guild.get_role(config.ADMIN_ROLE_ID)

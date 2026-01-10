@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
 """
 Discord Casino Bot - Полнофункциональный бот-казино для Discord
-Упрощенная версия: ВСЁ В ОДНОМ ФАЙЛЕ
 
 Команды на русском языке:
+
+🎮 ИГРОВЫЕ КОМАНДЫ:
 /профиль - Просмотр профиля и баланса
-/играть [игра] [ставка] - Начать игру
+/играть [игра] [ставка] - Начать игру (слоты, кости, монетка, блэкджек, рулетка, выше/ниже)
 /дневной_бонус - Получить ежедневный бонус
 /лидерборд [игра] - Таблица лидеров
 /статистика - Статистика по играм
 /помощь - Вызвать администрацию
+
+👑 КОМАНДЫ УПРАВЛЕНИЯ РОЛЯМИ:
+/казино_роли_создать - Создать роли казино на сервере
+/казино_роли_проверить - Проверить наличие и статус ролей казино
+/казино_роли_синхро - Синхронизировать роли с базой данных
+/админ_роль [@юзер] [роль] - Выдать роль казино пользователю
+
+⚙️ АДМИН КОМАНДЫ:
 /админ_баланс [@юзер] [сумма] - Установить баланс
-/админ_роль [@юзер] [роль] - Выдать роль
 /админ_статистика - Статистика казино
-/казино_каналы_создать - Создать каналы казино
-/казино_каналы_проверить - Проверить каналы казино
+
+💬 КОМАНДЫ УПРАВЛЕНИЯ КАНАЛАМИ:
+/казино_каналы_создать - Автоматически создать каналы казино
+/казино_каналы_проверить - Проверить наличие каналов казино
 /казино_канал_лог [канал] - Установить канал логирования
 /казино_канал_админ [канал] - Установить канал админ-вызовов
 /казино_канал_игра [канал] - Установить канал игр
@@ -46,7 +56,11 @@ from config import (
 )
 
 # ===== ИМПОРТ БАЗЫ ДАННЫХ =====
-from database import db
+from database import db as database_db
+db = database_db  # Alias для совместимости
+
+# ===== ИМПОРТ COGS =====
+from cogs.casino_roles import CasinoRoles
 
 # ===== НАСТРОЙКА ЛОГИРОВАНИЯ =====
 logging.basicConfig(
@@ -58,160 +72,6 @@ logging.basicConfig(
     ]
 )
 logger = logging.getLogger(__name__)
-
-# ===== БАЗА ДАННЫХ JSON (INLINE) =====
-class Database:
-    """JSON база данных для хранения статистики"""
-    
-    def __init__(self, db_path: str = 'stats.json'):
-        self.db_path = db_path
-        self._lock = threading.Lock()
-        self.data = self._load_or_create()
-    
-    def _load_or_create(self) -> Dict[str, Any]:
-        """Загрузка или создание базы данных"""
-        if os.path.exists(self.db_path):
-            try:
-                with open(self.db_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                logger.info(f"✅ База данных загружена из {self.db_path}")
-                return data
-            except Exception as e:
-                logger.error(f"❌ Ошибка загрузки БД: {e}")
-                return self._create_empty()
-        else:
-            logger.info(f"📄 Создана новая база данных: {self.db_path}")
-            return self._create_empty()
-    
-    def _create_empty(self) -> Dict[str, Any]:
-        """Создание пустой структуры БД"""
-        return {
-            'users': {},
-            'game_results': [],
-            'leaderboard_cache': {}
-        }
-    
-    def save(self):
-        """Сохранение базы данных в файл"""
-        with self._lock:
-            try:
-                with open(self.db_path, 'w', encoding='utf-8') as f:
-                    json.dump(self.data, f, indent=2, ensure_ascii=False)
-            except Exception as e:
-                logger.error(f"❌ Ошибка сохранения БД: {e}")
-    
-    def get_user(self, discord_id: int) -> Optional[Dict[str, Any]]:
-        """Получить пользователя по Discord ID"""
-        return self.data['users'].get(str(discord_id))
-    
-    def create_user(self, discord_id: int, username: str) -> Dict[str, Any]:
-        """Создать нового пользователя"""
-        user = {
-            'discord_id': discord_id,
-            'username': username,
-            'balance': STARTING_BALANCE,
-            'level': 1,
-            'xp': 0,
-            'total_games': 0,
-            'total_wins': 0,
-            'total_losses': 0,
-            'net_profit': 0,
-            'rating': 'Bronze',
-            'created_at': datetime.now().isoformat(),
-            'last_bonus': None
-        }
-        self.data['users'][str(discord_id)] = user
-        self.save()
-        return user
-    
-    def update_balance(self, discord_id: int, new_balance: int):
-        """Обновить баланс пользователя"""
-        if str(discord_id) in self.data['users']:
-            self.data['users'][str(discord_id)]['balance'] = new_balance
-            self.save()
-    
-    def add_game_result(self, discord_id: int, game_type: str, bet: int, win: bool, payout: int):
-        """Добавить результат игры"""
-        user = self.data['users'][str(discord_id)]
-        user['total_games'] += 1
-        if win:
-            user['total_wins'] += 1
-        else:
-            user['total_losses'] += 1
-        user['net_profit'] += payout - bet
-        user['xp'] += 50 if win else 10
-        
-        # Добавить запись о результате игры
-        self.data['game_results'].append({
-            'player_id': discord_id,
-            'game_type': game_type,
-            'bet': bet,
-            'payout': payout,
-            'win': win,
-            'timestamp': datetime.now().isoformat()
-        })
-        self.save()
-    
-    def can_claim_bonus(self, discord_id: int) -> bool:
-        """Проверить можно ли получить бонус"""
-        user = self.get_user(discord_id)
-        if not user or not user['last_bonus']:
-            return True
-        try:
-            last = datetime.fromisoformat(user['last_bonus'])
-            return (datetime.now() - last).total_seconds() >= DAILY_BONUS_COOLDOWN
-        except:
-            return True
-    
-    def claim_bonus(self, discord_id: int) -> Optional[int]:
-        """Получить ежедневный бонус"""
-        if not self.can_claim_bonus(discord_id):
-            return None
-        
-        amount = random.randint(DAILY_BONUS_MIN, DAILY_BONUS_MAX)
-        user = self.data['users'][str(discord_id)]
-        user['balance'] += amount
-        user['last_bonus'] = datetime.now().isoformat()
-        self.save()
-        return amount
-    
-    def get_leaderboard(self, game_type: Optional[str] = None, limit: int = 10) -> List[Dict[str, Any]]:
-        """Получить таблицу лидеров"""
-        leaderboard = []
-        
-        for discord_id, user in self.data['users'].items():
-            entry = {
-                'username': user['username'],
-                'balance': user['balance'],
-                'level': user['level'],
-                'total_games': user['total_games'],
-                'wins': user.get('total_wins', 0),
-                'net_profit': user['net_profit']
-            }
-            leaderboard.append(entry)
-        
-        # Сортировка по прибыли
-        leaderboard.sort(key=lambda x: x['net_profit'], reverse=True)
-        return leaderboard[:limit]
-    
-    def get_casino_stats(self) -> Dict[str, Any]:
-        """Получить статистику казино"""
-        stats = {
-            'total_players': len(self.data['users']),
-            'total_games': 0,
-            'total_wins': 0,
-            'total_profit': 0
-        }
-        
-        for user in self.data['users'].values():
-            stats['total_games'] += user['total_games']
-            stats['total_wins'] += user['total_wins']
-            stats['total_profit'] += user['net_profit']
-        
-        return stats
-
-# Глобальный экземпляр базы данных
-db = Database()
 
 # ===== СИСТЕМА ЛОГИРОВАНИЯ В КАНАЛ =====
 async def log_to_channel(bot: commands.Bot, action_type: str, user: discord.User, details: str):
@@ -494,35 +354,51 @@ class CasinoBot(commands.Bot):
     async def setup_hook(self):
         """Настройка при запуске"""
         logger.info("🔧 Инициализация бота...")
-        
-        # Регистрация команд
+
+        # Загрузка COGS (модулей ролей)
+        try:
+            await self.add_cog(CasinoRoles(self))
+            logger.info("✅ Cog 'CasinoRoles' загружен")
+        except Exception as e:
+            logger.error(f"❌ Ошибка загрузки Cog 'CasinoRoles': {e}")
+
+        # Регистрация команд (ИГРОВЫЕ)
         self.tree.add_command(self.profile)
         self.tree.add_command(self.play)
         self.tree.add_command(self.daily_bonus)
         self.tree.add_command(self.leaderboard)
         self.tree.add_command(self.stats)
         self.tree.add_command(self.help)
+
+        # Регистрация команд (АДМИН)
         self.tree.add_command(self.admin_balance)
-        self.tree.add_command(self.admin_role)
+        # admin_role теперь в Cog (CasinoRoles) - НЕ регистрируем здесь
+        # self.tree.add_command(self.admin_role)
         self.tree.add_command(self.admin_stats)
+
+        # Регистрация команд (КАНАЛЫ)
         self.tree.add_command(self.казино_каналы_создать)
         self.tree.add_command(self.казино_каналы_проверить)
         self.tree.add_command(self.казино_канал_лог)
         self.tree.add_command(self.казино_канал_админ)
         self.tree.add_command(self.казино_канал_игра)
-        
-        # Синхронизация команд
+
+        # Синхронизация команд (глобальная для всех серверов)
         try:
             synced = await self.tree.sync()
-            logger.info(f"✅ Синхронизировано {len(synced)} команд")
+            logger.info(f"✅ Глобально синхронизировано {len(synced)} команд")
+
+            # Лог всех синхронизированных команд
+            for cmd in synced:
+                logger.info(f"   ✓ /{cmd.name}")
         except Exception as e:
-            logger.error(f"❌ Ошибка синхронизации: {e}")
-        
+            logger.error(f"❌ Ошибка глобальной синхронизации: {e}")
+
         # Проверка каналов при запуске
         if AUTO_CREATE_CHANNELS:
             for guild in self.guilds:
                 await self.create_casino_channels(guild)
-        
+
         logger.info("✅ Бот готов к работе!")
     
     async def on_ready(self):
@@ -893,41 +769,7 @@ class CasinoBot(commands.Bot):
         except Exception as e:
             logger.error(f"Ошибка установки баланса: {e}")
             await interaction.response.send_message("❌ Ошибка", ephemeral=True)
-    
-    @app_commands.command(name="админ_роль", description="Выдать роль пользователю")
-    @app_commands.describe(пользователь="@упомяните пользователя", роль="Название роли")
-    async def admin_role(self, interaction: discord.Interaction, пользователь: discord.Member, роль: str):
-        """Админ: выдать роль"""
-        try:
-            # Проверка прав
-            if not any(role.id == ADMIN_ROLE_ID for role in interaction.user.roles):
-                await interaction.response.send_message("❌ Только администратор может выдавать роли!", ephemeral=True)
-                return
-            
-            # Найти роль
-            role_obj = discord.utils.get(interaction.guild.roles, name=роль)
-            if not role_obj:
-                await interaction.response.send_message("❌ Роль не найдена!", ephemeral=True)
-                return
-            
-            await пользователь.add_roles(role_obj)
-            
-            embed = discord.Embed(
-                title="✅ Роль выдана",
-                description=f"Пользователю {пользователь.mention} выдана роль {роль}",
-                color=discord.Color.green()
-            )
-            
-            await interaction.response.send_message(embed=embed)
-            
-            # Лог
-            await log_to_channel(interaction.client, "Выдача роли", interaction.user,
-                              f"{пользователь.mention} получил роль {роль}")
-        
-        except Exception as e:
-            logger.error(f"Ошибка выдачи роли: {e}")
-            await interaction.response.send_message("❌ Ошибка", ephemeral=True)
-    
+
     @app_commands.command(name="админ_статистика", description="Статистика казино")
     async def admin_stats(self, interaction: discord.Interaction):
         """Админ: статистика казино"""
