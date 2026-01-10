@@ -162,7 +162,7 @@ class Database:
     
     def get_all_users(self) -> List[Dict[str, Any]]:
         """Get all users (for role sync)"""
-        return list(self.data['users'].values())
+        return [user for user in self.data['users'].values()]
     
     def update_user(self, discord_id: int, updates: Dict[str, Any]):
         """Update user fields"""
